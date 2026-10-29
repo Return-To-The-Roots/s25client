@@ -808,7 +808,7 @@ void noFigure::drawWalking(DrawPoint drawPt, glArchivItem_Bob* file, unsigned id
     const unsigned aniStep = calcWalkAnimationFrame();
     drawPt = interpolateWalkDrawPos(drawPt);
 
-    // Shadow first so it only darkens the ground, not the figure (same as the cached sprites)
+    // Shadow first so it only darkens the ground, not the figure
     drawShadow(drawPt, aniStep, getCurMoveDir());
     if(file)
         file->draw(id, toImgDir(getCurMoveDir()), fat, aniStep, drawPt, world->getPlayer(player).color);

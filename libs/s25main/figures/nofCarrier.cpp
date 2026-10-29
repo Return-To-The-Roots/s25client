@@ -139,7 +139,7 @@ void nofCarrier::draw(DrawPoint drawPt)
             if(state == CarrierState::WaitForWare
                || (waiting_for_free_node && !isStoppedBetweenNodes() && !carried_ware))
             {
-                bool animation = false;
+                // Set if an idle animation should be drawn instead of the regular wait image
                 glArchivItem_Bitmap_Player* animationBmp = nullptr;
                 DrawPoint animationDrawPt = drawPt;
 
@@ -173,8 +173,6 @@ void nofCarrier::draw(DrawPoint drawPt)
                         setNewAnimationMoment();
                     } else
                     {
-                        animation = true;
-
                         if(!useNewyearsEgg)
                         {
                             // Nein, dann Animation abspielen
@@ -187,23 +185,20 @@ void nofCarrier::draw(DrawPoint drawPt)
                             animationDrawPt -= DrawPoint(26, 104);
 
                             if(!animationBmp)
-                            {
                                 setNewAnimationMoment();
-                                animation = false;
-                            }
                         }
                     }
                 }
 
-                if(!animation)
+                if(animationBmp)
                 {
-                    LOADER.getCarrierBobSprite(world->getPlayer(player).nation, fat, getCurMoveDir(), 2)
-                      .draw(drawPt, COLOR_WHITE, world->getPlayer(player).color);
+                    drawShadow(drawPt, 0, getCurMoveDir());
+                    animationBmp->drawFull(animationDrawPt, COLOR_WHITE, world->getPlayer(player).color);
                 } else
                 {
                     // Steht und wartet (ohne Ware)
-                    drawShadow(drawPt, 0, getCurMoveDir());
-                    animationBmp->drawFull(animationDrawPt, COLOR_WHITE, world->getPlayer(player).color);
+                    LOADER.getCarrierBobSprite(world->getPlayer(player).nation, fat, getCurMoveDir(), 2)
+                      .draw(drawPt, COLOR_WHITE, world->getPlayer(player).color);
                 }
             } else if(state == CarrierState::WaitForWareSpace
                       || (waiting_for_free_node && !isStoppedBetweenNodes() && carried_ware))
