@@ -80,8 +80,8 @@ void nofFisher::drawWorking(DrawPoint drawPt)
         }
     }
 
-    LOADER.getPlayerImage("rom_bobs", drawId)->drawFull(drawPt, COLOR_WHITE, world->getPlayer(player).color);
     drawShadow(drawPt, 0, Direction(fishing_dir));
+    LOADER.getPlayerImage("rom_bobs", drawId)->drawFull(drawPt, COLOR_WHITE, world->getPlayer(player).color);
 }
 
 unsigned short nofFisher::getCarryID() const
