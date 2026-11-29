@@ -9,6 +9,8 @@
 #include "buildings/nobUsual.h"
 #include "factories/BuildingFactory.h"
 #include "figures/nofPassiveSoldier.h"
+#include "helpers/EnumArray.h"
+#include "helpers/Range.h"
 #include "ingameWindows/iwBuildingProductivities.h"
 #include "worldFixtures/CreateEmptyWorld.h"
 #include "worldFixtures/WorldFixture.h"
@@ -256,24 +258,30 @@ BOOST_FIXTURE_TEST_CASE(IsHQTent_ReturnsTrue_IfPrimaryHQIsTent, WorldFixtureEmpt
 BOOST_FIXTURE_TEST_CASE(MerchandiseStatistic_CoarseBucketsSumFinerBuckets, WorldFixtureEmpty1P)
 {
     GamePlayer& p1 = world.getPlayer(0);
-    // One wood (merchandise index 0) and 14 boats (index 13) per base step. After enough steps every
-    // bucket covers only such steps, so each timescale holds 4 times the one below it.
-    for(unsigned step = 0; step < 6 * 64; ++step)
+    // Each timescale closes a bucket every 4 buckets of the next finer one, so a 16h bucket spans 4*4*4 base steps.
+    constexpr unsigned stepsPer16h = 4 * 4 * 4;
+    // Run for two 16h buckets, so the 15min and 1h ring buffers (NUM_STAT_STEPS entries each) also wrap around.
+    constexpr unsigned numSteps = 2 * stepsPer16h;
+    static_assert(numSteps > 4 * NUM_STAT_STEPS);
+    // One wood (merchandise index 0) and some boats (index 13) per base step, so each timescale holds 4 times the
+    // amount of the one below it.
+    constexpr unsigned boatsPerStep = 3;
+    for([[maybe_unused]] const auto step : helpers::range(numSteps))
     {
         p1.increaseMerchandiseStatistic(GoodType::Wood);
-        for(unsigned j = 0; j < 14; ++j)
+        for([[maybe_unused]] const auto j : helpers::range(boatsPerStep))
             p1.increaseMerchandiseStatistic(GoodType::Boat);
         p1.statisticStep();
     }
-    const std::array<unsigned, 4> expected = {1, 4, 16, 64};
+    const helpers::EnumArray<unsigned, StatisticTime> expectedFactors = {1, 4, 16, 64};
     for(const auto t : helpers::enumRange<StatisticTime>())
     {
         const GamePlayer::Statistic& stat = p1.getStatistic(t);
-        const unsigned factor = expected[rttr::enumCast(t)];
+        const unsigned factor = expectedFactors[t];
         BOOST_TEST_CONTEXT("time " << rttr::enumCast(t))
         {
             BOOST_TEST(stat.merchandiseData[0][stat.currentIndex] == factor);
-            BOOST_TEST(stat.merchandiseData[13][stat.currentIndex] == 14u * factor);
+            BOOST_TEST(stat.merchandiseData[13][stat.currentIndex] == boatsPerStep * factor);
         }
     }
 }
