@@ -7,10 +7,12 @@
 #include "controls/ctrlDeepening.h"
 #include "controls/ctrlEdit.h"
 #include "controls/ctrlPreviewMinimap.h"
+#include "controls/ctrlScrollBar.h"
 #include "controls/ctrlTable.h"
 #include "controls/ctrlText.h"
 #include "controls/ctrlTextButton.h"
 #include "controls/ctrlTextDeepening.h"
+#include "desktops/Desktop.h"
 #include "driver/KeyEvent.h"
 #include "driver/MouseCoords.h"
 #include "helpers/mathFuncs.h"
@@ -74,6 +76,26 @@ BOOST_FIXTURE_TEST_CASE(MouseOver, uiHelper::Fixture)
     BOOST_TEST(bt.isMouseOver());
     uiHelper::getVideoDriver()->setMousePos(pos + size * 2u);
     BOOST_TEST(!bt.isMouseOver());
+}
+
+BOOST_FIXTURE_TEST_CASE(ScrollPositionStaysInsideAChangedRangeOrPageSize, uiHelper::Fixture)
+{
+    Desktop dsk(nullptr);
+    auto* bar = dsk.addScrollBar(1, DrawPoint(0, 0), Extent(20, 100), 20, TextureColor::Green1, 5);
+    bar->setRange(20);
+    bar->setScrollPos(15);
+    BOOST_TEST_REQUIRE(bar->getScrollPos() == 15u);
+    // Content shrinks while scrolled to the bottom: stay at the new bottom
+    bar->setRange(8);
+    BOOST_TEST(bar->getScrollPos() == 3u);
+    BOOST_TEST(bar->isVisible());
+    bar->setPageSize(7);
+    BOOST_TEST(bar->getScrollPos() == 1u);
+    bar->setRange(20);
+    BOOST_TEST(bar->getScrollPos() == 1u);
+    bar->setPageSize(30);
+    BOOST_TEST(bar->getScrollPos() == 0u);
+    BOOST_TEST(!bar->isVisible());
 }
 
 static void resizeMap(libsiedler2::ArchivItem_Map& glMap, const Extent& size)
