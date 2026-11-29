@@ -1,4 +1,4 @@
-// Copyright (C) 2005 - 2021 Settlers Freaks (sf-team at siedler25.org)
+// Copyright (C) 2005 - 2026 Settlers Freaks (sf-team at siedler25.org)
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -6,9 +6,11 @@
 
 #include "Cheats.h"
 #include "DrawPoint.h"
+#include "gameTypes/BuildingType.h"
 #include "gameTypes/MapCoordinates.h"
 #include "gameTypes/MapTypes.h"
 #include <boost/signals2.hpp>
+#include <optional>
 #include <vector>
 
 class GameWorldBase;
@@ -31,6 +33,20 @@ struct ObjectBetweenLines;
 
 class GameWorldView
 {
+    struct RadiusPreview
+    {
+        MapPoint center;
+        unsigned radius;
+        std::vector<Position> outline;
+    };
+
+    const GameWorldViewer& gwv;
+
+    /// Top-Left position of the view (window)
+    Position origin_;
+    /// Size of the view
+    Extent size_;
+
     /// Currently selected point (where the mouse points to)
     MapPoint selPt;
     /// Offset to selected point
@@ -46,6 +62,11 @@ class GameWorldView
     /// Show productivities
     bool show_productivity;
 
+    /// Optional radius preview (center position, radius) drawn as outline on the map
+    std::optional<RadiusPreview> radiusPreview_;
+    /// Cached addon status: whether building radius overlay is enabled
+    bool isBuildingRadiusEnabled_;
+
     /// Offset from world origin in screen units (not map units): "scroll position"
     DrawPoint offset;
     /// Last scroll position (before jump)
@@ -54,13 +75,6 @@ class GameWorldView
     DrawPoint firstPt;
     /// Last drawn map point
     DrawPoint lastPt;
-
-    const GameWorldViewer& gwv;
-
-    /// Top-Left position of the view (window)
-    Position origin_;
-    /// Size of the view
-    Extent size_;
 
     /// How much the view is scaled (1=normal, >1=bigger, >0 && <1=smaller)
     float zoomFactor_;
@@ -71,81 +85,100 @@ class GameWorldView
 public:
     GameWorldView(const GameWorldViewer& gwv, const Position& pos, const Extent& size);
 
-    const GameWorldViewer& GetViewer() const { return gwv; }
-    const GameWorldBase& GetWorld() const;
-    SoundManager& GetSoundMgr();
+    const GameWorldViewer& getViewer() const { return gwv; }
+    const GameWorldBase& getWorld() const;
+    SoundManager& getSoundMgr();
 
-    void SetPos(const Position& newPos) { origin_ = newPos; }
-    Position GetPos() const { return origin_; }
-    Extent GetSize() const { return size_; }
+    void setPos(const Position& newPos) { origin_ = newPos; }
+    Position getPos() const { return origin_; }
+    Extent getSize() const { return size_; }
 
     /// Set target zoom factor and start zooming if smoothTransition is true
     /// Returns actual zoom factor used, potentially clamped
-    float SetZoomFactor(float zoomFactor, bool smoothTransition = true);
-    float GetCurrentTargetZoomFactor() const;
-    void SetNextZoomFactor();
+    float setZoomFactor(float zoomFactor, bool smoothTransition = true);
+    float getCurrentTargetZoomFactor() const;
+    void setNextZoomFactor();
 
     // Converts a view coordinate to map position
-    Position ViewPosToMap(Position pos) const;
+    Position viewPosToMap(Position pos) const;
 
     /// Show or hide construction aid
-    void ToggleShowBQ();
+    void toggleShowBQ();
     /// Show or hide building names
-    void ToggleShowNames();
+    void toggleShowNames();
     /// Show or hide productivity
-    void ToggleShowProductivity();
+    void toggleShowProductivity();
     /// Toggle names and productivity completely on or off
-    void ToggleShowNamesAndProductivity();
+    void toggleShowNamesAndProductivity();
 
     /// Copy visibility of HUD elements from this view to another
-    void CopyHudSettingsTo(GameWorldView& other, bool copyBQ) const;
+    void copyHudSettingsTo(GameWorldView& other, bool copyBQ) const;
 
-    void Draw(const RoadBuildState& rb, MapPoint selected, bool drawMouse, unsigned* water = nullptr);
+    void draw(const RoadBuildState& rb, MapPoint selected, bool drawMouse, unsigned* water = nullptr);
 
     /// Moves the map view by the given offset in pixels
-    void MoveBy(const DrawPoint& numPixels);
+    void moveBy(const DrawPoint& numPixels);
     /// Moves a position on the map in pixels
-    void MoveTo(const DrawPoint& newPos);
+    void moveTo(const DrawPoint& newPos);
     /// Zentriert den Bildschirm auf ein bestimmtes Map-Object
-    void MoveToMapPt(MapPoint pt);
+    void moveToMapPt(MapPoint pt);
     /// Springt zur letzten Position, bevor man "weggesprungen" ist
-    void MoveToLastPosition();
+    void moveToLastPosition();
 
-    DrawPoint GetOffset() const { return offset; }
+    DrawPoint getOffset() const { return offset; }
+
+    /// Get the radius in tiles for a building type (worker reach, territory influence, attack range, etc.)
+    unsigned getBuildingRadius(BuildingType bld) const;
 
     /// Add a debug node printer
-    void AddDrawNodeCallback(IDrawNodeCallback* newCallback);
-    void RemoveDrawNodeCallback(IDrawNodeCallback* callbackToRemove);
+    void addDrawNodeCallback(IDrawNodeCallback* newCallback);
+    void removeDrawNodeCallback(IDrawNodeCallback* callbackToRemove);
+
+    /// Show a radius preview outline on the map
+    void showRadiusPreview(MapPoint center, unsigned radius);
+    void hideRadiusPreview() { radiusPreview_ = std::nullopt; }
+
+    /// Update radius preview based on which map node is selected
+    void updateRadiusPreviewForMousePos();
+
+    /// Get radius preview currently shown
+    [[nodiscard]] const std::optional<RadiusPreview>& getRadiusPreview() const noexcept { return radiusPreview_; }
+
+    /// Snap a point to the nearest toroidal copy relative to a reference position, given the map size in pixels
+    static DrawPoint snapToNearestCopy(DrawPoint pt, DrawPoint ref, Extent mapSize);
 
     /// Gibt selektierten Punkt zurück
-    MapPoint GetSelectedPt() const { return selPt; }
+    MapPoint getSelectedPt() const { return selPt; }
 
     /// Gibt ersten Punkt an, der beim Zeichnen angezeigt wird
-    Position GetFirstPt() const { return firstPt; }
+    Position getFirstPt() const { return firstPt; }
     /// Gibt letzten Punkt an, der beim Zeichnen angezeigt wird
-    Position GetLastPt() const { return lastPt; }
+    Position getLastPt() const { return lastPt; }
 
-    void Resize(const Extent& newSize);
+    void resize(const Extent& newSize);
 
     /// Triggered when visibility of HUD elements changes
     boost::signals2::signal<void()> onHudSettingsChanged;
 
 private:
-    void CalcFxLx();
-    void DrawBoundaryStone(const MapPoint& pt, DrawPoint pos, Visibility vis);
-    void DrawResource(const MapPoint& pt, DrawPoint curPos, Cheats::ResourceRevealMode resRevealMode);
-    void DrawObject(const MapPoint& pt, const DrawPoint& curPos) const;
-    void DrawConstructionAid(const MapPoint& pt, const DrawPoint& curPos);
-    void DrawFigures(const MapPoint& pt, const DrawPoint& curPos,
+    void calcFxLx();
+    void drawBoundaryStone(const MapPoint& pt, DrawPoint pos, Visibility vis);
+    void drawResource(const MapPoint& pt, DrawPoint curPos, Cheats::ResourceRevealMode resRevealMode);
+    void drawObject(const MapPoint& pt, const DrawPoint& curPos) const;
+    void drawConstructionAid(const MapPoint& pt, const DrawPoint& curPos);
+    void drawFigures(const MapPoint& pt, const DrawPoint& curPos,
                      std::vector<ObjectBetweenLines>& objsBetweenRows) const;
-    void DrawMovingFiguresFromBelow(const TerrainRenderer& terrainRenderer, const DrawPoint& curPos,
+    void drawMovingFiguresFromBelow(const TerrainRenderer& terrainRenderer, const DrawPoint& curPos,
                                     std::vector<ObjectBetweenLines>& objsBetweenRows);
 
-    void DrawNameProductivityOverlay(const TerrainRenderer& terrainRenderer);
-    void DrawProductivity(const noBaseBuilding& no, const DrawPoint& curPos);
-    void DrawGUI(const RoadBuildState& rb, const TerrainRenderer& terrainRenderer, const MapPoint& selectedPt,
+    void drawNameProductivityOverlay(const TerrainRenderer& terrainRenderer);
+    void drawProductivity(const noBaseBuilding& no, const DrawPoint& curPos);
+    void drawGUI(const RoadBuildState& rb, const TerrainRenderer& terrainRenderer, const MapPoint& selectedPt,
                  bool drawMouse);
 
-    void SaveIngameSettingsValues() const;
+    /// Draw a radius outline ring
+    void drawRadiusOutline();
+
+    void saveIngameSettingsValues() const;
     void updateEffectiveZoomFactor();
 };

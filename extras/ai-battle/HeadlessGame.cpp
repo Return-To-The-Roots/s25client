@@ -5,150 +5,120 @@
 #include "HeadlessGame.h"
 #include "EventManager.h"
 #include "GamePlayer.h"
+#include "GameSetup.h"
 #include "GlobalGameSettings.h"
+#include "HeadlessConsole.h"
 #include "PlayerInfo.h"
 #include "Savegame.h"
 #include "factories/AIFactory.h"
 #include "network/PlayerGameCommands.h"
 #include "world/GameWorld.h"
-#include "world/MapLoader.h"
 #include "gameTypes/MapInfo.h"
 #include "gameData/GameConsts.h"
 #include "s25util/colors.h"
 #include <boost/nowide/iostream.hpp>
 #include <chrono>
-#include <cstdio>
-#include <sstream>
-#ifdef WIN32
-#    include "Windows.h"
-#endif
 
-std::vector<PlayerInfo> GeneratePlayerInfo(const std::vector<AI::Info>& ais, const std::vector<Team>& teams);
-std::string ToString(const std::chrono::milliseconds& time);
-std::string HumanReadableNumber(unsigned num);
+std::vector<PlayerInfo> generatePlayerInfo(const std::vector<AI::Info>& ais, const std::vector<Team>& teams);
 
 namespace bfs = boost::filesystem;
 namespace bnw = boost::nowide;
 
 using bfs::canonical;
 
-#ifdef WIN32
-HANDLE setupStdOut();
-#endif
-
-#if defined(__MINGW32__) && !defined(__clang__)
-void printConsole(const char* fmt, ...) __attribute__((format(gnu_printf, 1, 2)));
-#elif defined __GNUC__
-void printConsole(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
-#else
-void printConsole(const char* fmt, ...);
-#endif
-
 HeadlessGame::HeadlessGame(const GlobalGameSettings& ggs, const bfs::path& map, const std::vector<AI::Info>& ais,
                            const bfs::path& luaPath, const std::vector<Team>& teams)
-    : map_(map), game_(ggs, std::make_unique<EventManager>(0), GeneratePlayerInfo(ais, teams)), world_(game_.world_),
+    : map_(map), game_(ggs, std::make_unique<EventManager>(0), generatePlayerInfo(ais, teams)), world_(game_.world_),
       em_(*static_cast<EventManager*>(game_.em_.get()))
 {
-    MapLoader loader(world_);
-    if(!loader.Load(map))
-        throw std::runtime_error("Could not load " + map.string());
-    MapLoader::SetupResources(world_);
+    MapInfo mapInfo;
+    mapInfo.type = MapType::OldMap;
+    mapInfo.filepath = map;
+    mapInfo.luaFilepath = luaPath;
+    setupGameWorld(game_, mapInfo, localState_, nullptr);
 
-    // Establish the team alliances (ally + non-aggression pacts) exactly like GameClient::StartGame does
-    // for a fresh map. Without this, teammates have no pacts and are mutually attackable, so the AIs attack
-    // their own team; on replay GameClient *does* set up the pacts, so those recorded attack commands are
-    // handled differently and the replay desyncs (object-count divergence). MakeStartPacts is a no-op for
-    // teamless players, so this is safe regardless of whether --teams was given.
-    for(unsigned i = 0; i < world_.GetNumPlayers(); ++i)
-        world_.GetPlayer(i).MakeStartPacts();
-
-    if(!luaPath.empty())
+    if(world_.hasLua())
     {
-        if(!loader.LoadLuaScript(game_, localState_, luaPath))
-            throw std::runtime_error("Failed to load Lua script: " + luaPath.string());
-        world_.GetLua().setSuppressStdout(true);
+        world_.getLua().setSuppressStdout(true);
         luaPath_ = luaPath;
         bnw::cout << "Lua script loaded: " << luaPath << '\n';
     }
 
-    players_.clear();
-    for(unsigned playerId = 0; playerId < world_.GetNumPlayers(); ++playerId)
-        players_.push_back(AIFactory::Create(world_.GetPlayer(playerId).aiInfo, playerId, world_));
-
-    world_.InitAfterLoad();
+    for(unsigned playerId = 0; playerId < world_.getNumPlayers(); ++playerId)
+        players_.push_back(AIFactory::create(world_.getPlayer(playerId).aiInfo, playerId, world_));
 }
 
 HeadlessGame::~HeadlessGame()
 {
-    Close();
+    close();
 }
 
-void HeadlessGame::Run(unsigned maxGF)
+void HeadlessGame::run(unsigned maxGF)
 {
     AsyncChecksum checksum;
     gameStartTime_ = std::chrono::steady_clock::now();
     auto nextReport = gameStartTime_ + std::chrono::seconds(1);
 
-    game_.Start(false);
+    game_.start(false);
 
-    while(em_.GetCurrentGF() < maxGF && !game_.IsGameFinished())
+    while(em_.getCurrentGF() < maxGF && !game_.isGameFinished())
     {
-        // In the actual game, the network frame intervall is based on ping (highest_ping < NFW-length < 20*gf_length).
-        bool isnfw = em_.GetCurrentGF() % 20 == 0;
+        // In the actual game, the network frame intervall is based on ping (highestPing < NFW-length < 20*gf_length).
+        bool isnfw = em_.getCurrentGF() % 20 == 0;
 
         if(isnfw)
         {
-            if(replay_.IsRecording())
+            if(replay_.isRecording())
                 checksum = AsyncChecksum::create(game_);
-            for(unsigned playerId = 0; playerId < world_.GetNumPlayers(); ++playerId)
+            for(unsigned playerId = 0; playerId < world_.getNumPlayers(); ++playerId)
             {
-                world_.GetPlayer(playerId);
+                world_.getPlayer(playerId);
                 AIPlayer* player = players_[playerId].get();
                 PlayerGameCommands cmds;
-                cmds.gcs = player->FetchGameCommands();
+                cmds.gcs = player->fetchGameCommands();
 
-                if(replay_.IsRecording() && !cmds.gcs.empty())
+                if(replay_.isRecording() && !cmds.gcs.empty())
                 {
                     cmds.checksum = checksum;
-                    replay_.AddGameCommand(em_.GetCurrentGF(), playerId, cmds);
+                    replay_.addGameCommand(em_.getCurrentGF(), playerId, cmds);
                 }
 
                 for(const gc::GameCommandPtr& gc : cmds.gcs)
-                    gc->Execute(world_, player->GetPlayerId());
+                    gc->execute(world_, player->getPlayerId());
             }
         }
 
         for(auto& player : players_)
-            player->RunGF(em_.GetCurrentGF(), isnfw);
+            player->runGF(em_.getCurrentGF(), isnfw);
 
-        game_.RunGF();
+        game_.runGF();
 
-        if(replay_.IsRecording())
-            replay_.UpdateLastGF(em_.GetCurrentGF());
+        if(replay_.isRecording())
+            replay_.updateLastGF(em_.getCurrentGF());
 
         if(std::chrono::steady_clock::now() > nextReport)
         {
             nextReport += std::chrono::seconds(1);
-            PrintState();
+            printState();
         }
     }
-    PrintState();
+    printState();
 }
 
-void HeadlessGame::Close()
+void HeadlessGame::close()
 {
     bnw::cout << '\n';
 
-    if(replay_.IsRecording())
+    if(replay_.isRecording())
     {
-        replay_.StopRecording();
+        replay_.stopRecording();
         bnw::cout << "Replay written to " << canonical(replayPath_) << '\n';
     }
 
-    replay_.Close();
+    replay_.close();
 }
 
-void HeadlessGame::RecordReplay(const bfs::path& path, unsigned random_init)
+void HeadlessGame::recordReplay(const bfs::path& path, unsigned random_init)
 {
     // Remove old replay
     bfs::remove(path);
@@ -157,99 +127,59 @@ void HeadlessGame::RecordReplay(const bfs::path& path, unsigned random_init)
 
     MapInfo mapInfo;
     mapInfo.filepath = map_;
-    mapInfo.mapData.CompressFromFile(mapInfo.filepath, &mapInfo.mapChecksum);
+    mapInfo.mapData.compressFromFile(mapInfo.filepath, &mapInfo.mapChecksum);
     mapInfo.type = MapType::OldMap;
 
     if(!luaPath_.empty() && bfs::exists(luaPath_))
     {
         mapInfo.luaFilepath = luaPath_;
-        mapInfo.luaData.CompressFromFile(luaPath_, &mapInfo.luaChecksum);
+        mapInfo.luaData.compressFromFile(luaPath_, &mapInfo.luaChecksum);
     }
 
     for(auto& player : world_.getPlayers())
-        replay_.AddPlayer(player);
+        replay_.addPlayer(player);
     replay_.ggs = game_.ggs_;
-    if(!replay_.StartRecording(path, mapInfo, random_init))
+    if(!replay_.startRecording(path, mapInfo, random_init))
         throw std::runtime_error("Replayfile could not be opened!");
 }
 
-void HeadlessGame::SaveGame(const bfs::path& path) const
+void HeadlessGame::saveGame(const bfs::path& path) const
 {
     // Remove old savegame
     bfs::remove(path);
 
     Savegame save;
     for(auto& player : world_.getPlayers())
-        save.AddPlayer(player);
+        save.addPlayer(player);
     save.ggs = game_.ggs_;
     save.ggs.exploration = Exploration::Disabled; // no FOW
-    save.start_gf = em_.GetCurrentGF();
-    save.sgd.MakeSnapshot(game_);
-    save.Save(path, "AI Battle");
+    save.start_gf = em_.getCurrentGF();
+    save.sgd.makeSnapshot(game_);
+    save.save(path, "AI Battle");
 
     bnw::cout << "Savegame written to " << canonical(path) << '\n';
 }
 
-std::string ToString(const std::chrono::milliseconds& time)
+void HeadlessGame::printState()
 {
-    char buffer[90];
-    const auto hours = std::chrono::duration_cast<std::chrono::hours>(time);
-    const auto minutes = std::chrono::duration_cast<std::chrono::minutes>(time % std::chrono::hours(1));
-    const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(time % std::chrono::minutes(1));
-    snprintf(buffer, std::size(buffer), "%03ld:%02ld:%02ld", static_cast<long int>(hours.count()),
-             static_cast<long int>(minutes.count()), static_cast<long int>(seconds.count()));
-    return std::string(buffer);
+    HeadlessStats stats;
+    stats.currentGF = em_.getCurrentGF();
+    stats.gameTime =
+      std::chrono::duration_cast<std::chrono::milliseconds>(SPEED_GF_LENGTHS[GameSpeed::Normal] * em_.getCurrentGF());
+    stats.wallTime =
+      std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - gameStartTime_);
+    stats.gfPerSecond = em_.getCurrentGF() - lastReportGf_;
+    statsPrinter_.print(stats, world_);
+    lastReportGf_ = em_.getCurrentGF();
 }
 
-std::string HumanReadableNumber(unsigned num)
-{
-    std::stringstream ss;
-    ss.imbue(std::locale(""));
-    ss << std::fixed << num;
-    return ss.str();
-}
-
-void HeadlessGame::PrintState()
-{
-    static bool first_run = true;
-    if(first_run)
-        first_run = false;
-    else
-        printConsole("\x1b[%dA", 8 + world_.GetNumPlayers()); // Move cursor back up
-
-    printConsole("┌───────────────┬───────────────────────┬───────────────────────┬────────────────┐\n");
-    printConsole(
-      "│ GF %10s │ Game Clock  %s │ Wall Clock  %s │ %7s GF/sec │\n", HumanReadableNumber(em_.GetCurrentGF()).c_str(),
-      ToString(SPEED_GF_LENGTHS[GameSpeed::Normal] * em_.GetCurrentGF()).c_str(), // elapsed time
-      ToString(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - gameStartTime_))
-        .c_str(),                                                       // wall clock
-      HumanReadableNumber(em_.GetCurrentGF() - lastReportGf_).c_str()); // GF per second
-    printConsole("└───────────────┴───────────────────────┴───────────────────────┴────────────────┘\n");
-    printConsole("\n");
-    printConsole("┌────────────────────────┬─────────────────┬─────────────┬───────────┬───────────┐\n");
-    printConsole("│ Player                 │ Country         │ Buildings   │ Military  │ Gold      │\n");
-    printConsole("├────────────────────────┼─────────────────┼─────────────┼───────────┼───────────┤\n");
-    for(const auto& player : world_.getPlayers())
-    {
-        printConsole("│ %s%-22s%s │ %15s │ %11s │ %9s │ %9s │\n", player.IsDefeated() ? "\x1b[9m" : "",
-                     player.name.c_str(), player.IsDefeated() ? "\x1b[29m" : "",
-                     HumanReadableNumber(player.GetStatisticCurrentValue(StatisticType::Country)).c_str(),
-                     HumanReadableNumber(player.GetStatisticCurrentValue(StatisticType::Buildings)).c_str(),
-                     HumanReadableNumber(player.GetStatisticCurrentValue(StatisticType::Military)).c_str(),
-                     HumanReadableNumber(player.GetStatisticCurrentValue(StatisticType::Gold)).c_str());
-    }
-    printConsole("└────────────────────────┴─────────────────┴─────────────┴───────────┴───────────┘\n");
-
-    lastReportGf_ = em_.GetCurrentGF();
-}
-
-std::vector<PlayerInfo> GeneratePlayerInfo(const std::vector<AI::Info>& ais, const std::vector<Team>& teams)
+std::vector<PlayerInfo> generatePlayerInfo(const std::vector<AI::Info>& ais, const std::vector<Team>& teams)
 {
     std::vector<PlayerInfo> ret;
     for(const AI::Info& ai : ais)
     {
         PlayerInfo pi;
-        pi.ps = PlayerState::Occupied;
+        pi.ps = PlayerState::AI;
         pi.aiInfo = ai;
         switch(ai.type)
         {
@@ -263,32 +193,4 @@ std::vector<PlayerInfo> GeneratePlayerInfo(const std::vector<AI::Info>& ais, con
         ret.push_back(pi);
     }
     return ret;
-}
-
-#ifdef WIN32
-HANDLE setupStdOut()
-{
-    HANDLE h = GetStdHandle(STD_OUTPUT_HANDLE);
-    SetConsoleMode(h, ENABLE_PROCESSED_OUTPUT | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
-    SetConsoleOutputCP(65001);
-    return h;
-}
-#endif
-
-void printConsole(const char* fmt, ...)
-{
-    char buffer[512];
-    va_list args;
-    va_start(args, fmt);
-    const int len = vsnprintf(buffer, sizeof(buffer), fmt, args);
-    va_end(args);
-    if(len > 0 && (size_t)len < sizeof(buffer))
-    {
-#ifdef WIN32
-        static auto h = setupStdOut();
-        WriteConsoleA(h, buffer, len, 0, 0);
-#else
-        bnw::cout << buffer;
-#endif
-    }
 }

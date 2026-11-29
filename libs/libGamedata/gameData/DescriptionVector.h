@@ -25,18 +25,18 @@ public:
     DescriptionVector() = default;
     DescriptionVector(size_t count) : storage(count) {}
 
-    auto size() const { return storage.size(); }
-    auto begin() { return storage.begin(); }
-    auto begin() const { return storage.begin(); }
-    auto end() { return storage.end(); }
-    auto end() const { return storage.end(); }
+    auto size() const noexcept { return storage.size(); }
+    auto begin() noexcept { return storage.begin(); }
+    auto begin() const noexcept { return storage.begin(); }
+    auto end() noexcept { return storage.end(); }
+    auto end() const noexcept { return storage.end(); }
     T_Element& operator[](const index_type idx) { return storage[idx.value]; }
     const T_Element& operator[](const index_type idx) const { return storage[idx.value]; }
 
     void resize(const size_t new_size) { storage.resize(new_size); }
     void clear() { storage.clear(); }
-    void push_back(const T_Element& value) { storage.push_back(value); }
-    void push_back(T_Element&& value) { storage.push_back(std::move(value)); }
+    void pushBack(const T_Element& value) { storage.push_back(value); }
+    void pushBack(T_Element&& value) { storage.push_back(std::move(value)); }
 
     /// Return an iterable yielding all indices in order
     index_range_type indices() const

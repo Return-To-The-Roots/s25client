@@ -18,25 +18,25 @@ using namespace rttr::mapGenerator;
 
 BOOST_AUTO_TEST_SUITE(RandomMapTests)
 
-static void ValidateMap(const Map& map, const MapExtent& size, unsigned players)
+static void validateMap(const Map& map, const MapExtent& size, unsigned players)
 {
     BOOST_TEST_REQUIRE(map.players == players);
     BOOST_TEST(map.size == size);
 
     const auto validateHqPos = [&](const MapPoint hqPos) {
         // All textures around the point must allow a castle
-        const auto neighbors = map.z.GetNeighbours(hqPos);
+        const auto neighbors = map.z.getNeighbours(hqPos);
         for(const MapPoint pt : neighbors)
         {
             BOOST_TEST_REQUIRE(
-              map.textureMap.All(pt, [](const TerrainDesc& terrain) { return terrain.GetBQ() == TerrainBQ::Castle; }),
+              map.textureMap.all(pt, [](const TerrainDesc& terrain) { return terrain.getBQ() == TerrainBQ::Castle; }),
               "At point " << pt);
         }
         // All direct neighbors must have the same height as the hqPos
         for(const MapPoint pt : neighbors)
             BOOST_TEST_REQUIRE(map.z[pt] == map.z[hqPos], "At point " << pt);
 
-        const auto neighbors2 = map.z.GetPointsInRadiusWithCenter(hqPos, 2);
+        const auto neighbors2 = map.z.getPointsInRadiusWithCenter(hqPos, 2);
 
         const auto compareHeight = [&](const MapPoint& p1, const MapPoint& p2) { return map.z[p1] < map.z[p2]; };
         const MapPoint lowestPoint = *std::min_element(neighbors2.begin(), neighbors2.end(), compareHeight);
@@ -79,8 +79,8 @@ BOOST_AUTO_TEST_CASE(GenerateRandomMap_returns_valid_land_map)
     settings.numPlayers = rttr::test::randomValue(2u, MAX_PLAYERS);
     settings.style = MapStyle::Land;
 
-    Map map = GenerateRandomMap(rnd, worldDesc, settings);
-    ValidateMap(map, settings.size, settings.numPlayers);
+    Map map = generateRandomMap(rnd, worldDesc, settings);
+    validateMap(map, settings.size, settings.numPlayers);
 }
 
 BOOST_AUTO_TEST_CASE(GenerateRandomMap_returns_valid_water_map)
@@ -94,8 +94,8 @@ BOOST_AUTO_TEST_CASE(GenerateRandomMap_returns_valid_water_map)
     settings.numPlayers = rttr::test::randomValue(2u, MAX_PLAYERS);
     settings.style = MapStyle::Water;
 
-    Map map = GenerateRandomMap(rnd, worldDesc, settings);
-    ValidateMap(map, settings.size, settings.numPlayers);
+    Map map = generateRandomMap(rnd, worldDesc, settings);
+    validateMap(map, settings.size, settings.numPlayers);
 }
 
 BOOST_AUTO_TEST_CASE(GenerateRandomMap_returns_valid_mixed_map)
@@ -109,8 +109,8 @@ BOOST_AUTO_TEST_CASE(GenerateRandomMap_returns_valid_mixed_map)
     settings.numPlayers = rttr::test::randomValue(2u, MAX_PLAYERS);
     settings.style = MapStyle::Mixed;
 
-    Map map = GenerateRandomMap(rnd, worldDesc, settings);
-    ValidateMap(map, settings.size, settings.numPlayers);
+    Map map = generateRandomMap(rnd, worldDesc, settings);
+    validateMap(map, settings.size, settings.numPlayers);
 }
 
 BOOST_AUTO_TEST_CASE(GenerateRandomMap_for_many_islands_returns_valid_map)
@@ -125,8 +125,8 @@ BOOST_AUTO_TEST_CASE(GenerateRandomMap_for_many_islands_returns_valid_map)
     settings.numPlayers = 2u;
     settings.style = MapStyle::Mixed;
 
-    Map map = GenerateRandomMap(rnd, worldDesc, settings);
-    ValidateMap(map, settings.size, settings.numPlayers);
+    Map map = generateRandomMap(rnd, worldDesc, settings);
+    validateMap(map, settings.size, settings.numPlayers);
 }
 
 BOOST_AUTO_TEST_CASE(GenerateRandomMap_returns_valid_map_with_max_players)
@@ -140,8 +140,8 @@ BOOST_AUTO_TEST_CASE(GenerateRandomMap_returns_valid_map_with_max_players)
     settings.numPlayers = MAX_PLAYERS;
     settings.style = MapStyle::Land;
 
-    Map map = GenerateRandomMap(rnd, worldDesc, settings);
-    ValidateMap(map, settings.size, settings.numPlayers);
+    Map map = generateRandomMap(rnd, worldDesc, settings);
+    validateMap(map, settings.size, settings.numPlayers);
 }
 
 BOOST_AUTO_TEST_CASE(GenerateRandomMap_returns_valid_mapfile_with_max_players)
@@ -154,9 +154,9 @@ BOOST_AUTO_TEST_CASE(GenerateRandomMap_returns_valid_mapfile_with_max_players)
     settings.numPlayers = MAX_PLAYERS;
     settings.style = MapStyle::Land;
 
-    CreateRandomMap(mapPath, settings);
+    createRandomMap(mapPath, settings);
     libsiedler2::Archiv archive;
-    BOOST_TEST_REQUIRE(libsiedler2::Load(mapPath, archive) == 0);
+    BOOST_TEST_REQUIRE(libsiedler2::load(mapPath, archive) == 0);
     const auto* map = dynamic_cast<const libsiedler2::ArchivItem_Map*>(archive[0]);
     BOOST_TEST_REQUIRE(map);
     const auto& mapHeader = map->getHeader();
