@@ -258,8 +258,8 @@ BOOST_FIXTURE_TEST_CASE(IsHQTent_ReturnsTrue_IfPrimaryHQIsTent, WorldFixtureEmpt
 BOOST_FIXTURE_TEST_CASE(MerchandiseStatistic_CoarseBucketsSumFinerBuckets, WorldFixtureEmpty1P)
 {
     GamePlayer& p1 = world.getPlayer(0);
-    // Each timescale closes a bucket every 4 buckets of the next finer one, so a 16h bucket spans 4*4*4 base steps.
-    constexpr unsigned stepsPer16h = 4 * 4 * 4;
+    // The base step uses a 15m interval, the largest timescale is 16h.
+    constexpr unsigned stepsPer16h = 4 * 16;
     // Each timescale has NUM_STAT_STEPS buckets: fill all of them completely and wrap around the largest one.
     constexpr unsigned numSteps = (NUM_STAT_STEPS + 1) * stepsPer16h;
     // One wood (merchandise index 0) and some boats (index 13) per base step, so each timescale holds 4 times the
