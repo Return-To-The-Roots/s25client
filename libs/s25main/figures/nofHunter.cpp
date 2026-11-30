@@ -71,6 +71,7 @@ void nofHunter::drawWorking(DrawPoint drawPt)
             break;
         case State::HunterShooting:
         {
+            drawShadow(drawPt, 0, shooting_dir);
             if(shooting_dir == Direction::East)
             {
                 // die Animation in dieser Richtung ist etwas anders als die in den restlichen
@@ -94,8 +95,6 @@ void nofHunter::drawWorking(DrawPoint drawPt)
                     was_sounding = true;
                 }
             }
-
-            drawShadow(drawPt, 0, shooting_dir);
         }
         break;
         case State::HunterEviscerating:

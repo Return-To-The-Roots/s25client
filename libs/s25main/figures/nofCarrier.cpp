@@ -139,7 +139,9 @@ void nofCarrier::draw(DrawPoint drawPt)
             if(state == CarrierState::WaitForWare
                || (waiting_for_free_node && !isStoppedBetweenNodes() && !carried_ware))
             {
-                bool animation = false;
+                // Set if an idle animation should be drawn instead of the regular wait image
+                glArchivItem_Bitmap_Player* animationBmp = nullptr;
+                DrawPoint animationDrawPt = drawPt;
 
                 // Ist es schon Zeit für eine Animation?
                 unsigned currentGf = getEvMgr().getCurrentGF();
@@ -171,39 +173,33 @@ void nofCarrier::draw(DrawPoint drawPt)
                         setNewAnimationMoment();
                     } else
                     {
-                        animation = true;
-
                         if(!useNewyearsEgg)
                         {
                             // Nein, dann Animation abspielen
-                            LOADER
-                              .getPlayerImage(
-                                "rom_bobs",
-                                ANIMATIONS[fat ? 1 : 0][animationId][(currentGf - next_animation) / FRAME_GF])
-                              ->drawFull(drawPt, COLOR_WHITE, world->getPlayer(player).color);
+                            animationBmp = LOADER.getPlayerImage(
+                              "rom_bobs",
+                              ANIMATIONS[fat ? 1 : 0][animationId][(currentGf - next_animation) / FRAME_GF]);
                         } else // Silvesteregg
                         {
-                            glArchivItem_Bitmap_Player* bmp =
-                              LOADER.getPlayerImage("firework", (currentGf - next_animation) / 3 + 1);
+                            animationBmp = LOADER.getPlayerImage("firework", (currentGf - next_animation) / 3 + 1);
+                            animationDrawPt -= DrawPoint(26, 104);
 
-                            if(bmp)
-                                bmp->drawFull(drawPt - DrawPoint(26, 104), COLOR_WHITE, world->getPlayer(player).color);
-                            else
-                            {
+                            if(!animationBmp)
                                 setNewAnimationMoment();
-                                animation = false;
-                            }
                         }
                     }
                 }
 
-                if(!animation)
+                if(animationBmp)
                 {
+                    drawShadow(drawPt, 0, getCurMoveDir());
+                    animationBmp->drawFull(animationDrawPt, COLOR_WHITE, world->getPlayer(player).color);
+                } else
+                {
+                    // Steht und wartet (ohne Ware)
                     LOADER.getCarrierBobSprite(world->getPlayer(player).nation, fat, getCurMoveDir(), 2)
                       .draw(drawPt, COLOR_WHITE, world->getPlayer(player).color);
-                } else
-                    // Steht und wartet (ohne Ware)
-                    drawShadow(drawPt, 0, getCurMoveDir());
+                }
             } else if(state == CarrierState::WaitForWareSpace
                       || (waiting_for_free_node && !isStoppedBetweenNodes() && carried_ware))
             {

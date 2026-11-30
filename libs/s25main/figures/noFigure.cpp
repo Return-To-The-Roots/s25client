@@ -808,9 +808,10 @@ void noFigure::drawWalking(DrawPoint drawPt, glArchivItem_Bob* file, unsigned id
     const unsigned aniStep = calcWalkAnimationFrame();
     drawPt = interpolateWalkDrawPos(drawPt);
 
+    // Shadow first so it only darkens the ground, not the figure
+    drawShadow(drawPt, aniStep, getCurMoveDir());
     if(file)
         file->draw(id, toImgDir(getCurMoveDir()), fat, aniStep, drawPt, world->getPlayer(player).color);
-    drawShadow(drawPt, aniStep, getCurMoveDir());
 }
 
 void noFigure::drawWalking(DrawPoint drawPt, const ResourceId& file, unsigned id)
@@ -818,9 +819,9 @@ void noFigure::drawWalking(DrawPoint drawPt, const ResourceId& file, unsigned id
     const unsigned aniStep = calcWalkAnimationFrame();
     drawPt = interpolateWalkDrawPos(drawPt);
 
+    drawShadow(drawPt, aniStep, getCurMoveDir());
     LOADER.getPlayerImage(file, calcWalkFrameIndex(id, getCurMoveDir(), aniStep))
       ->drawFull(drawPt, COLOR_WHITE, world->getPlayer(player).color);
-    drawShadow(drawPt, aniStep, getCurMoveDir());
 }
 
 void noFigure::drawWalking(DrawPoint drawPt)
@@ -832,9 +833,9 @@ void noFigure::drawWalking(DrawPoint drawPt)
             const unsigned aniStep = calcWalkAnimationFrame();
             drawPt = interpolateWalkDrawPos(drawPt);
 
-            LOADER.getMapTexture(calcWalkFrameIndex(2000, getCurMoveDir(), aniStep))->drawFull(drawPt);
             // donkey shadow
             LOADER.getMapTexture(2048 + rttr::enumCast(getCurMoveDir()) % 3)->drawFull(drawPt, COLOR_SHADOW);
+            LOADER.getMapTexture(calcWalkFrameIndex(2000, getCurMoveDir(), aniStep))->drawFull(drawPt);
         }
         break;
         case Job::CharBurner: drawWalking(drawPt, "charburner_bobs", 53); break;
