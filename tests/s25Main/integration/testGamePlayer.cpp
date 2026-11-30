@@ -9,6 +9,8 @@
 #include "buildings/nobUsual.h"
 #include "factories/BuildingFactory.h"
 #include "figures/nofPassiveSoldier.h"
+#include "helpers/EnumArray.h"
+#include "helpers/Range.h"
 #include "ingameWindows/iwBuildingProductivities.h"
 #include "worldFixtures/CreateEmptyWorld.h"
 #include "worldFixtures/WorldFixture.h"
@@ -251,4 +253,34 @@ BOOST_FIXTURE_TEST_CASE(IsHQTent_ReturnsTrue_IfPrimaryHQIsTent, WorldFixtureEmpt
       ->setIsTent(false);
 
     BOOST_TEST_REQUIRE(p1.isHQTent() == true);
+}
+
+BOOST_FIXTURE_TEST_CASE(MerchandiseStatistic_CoarseBucketsSumFinerBuckets, WorldFixtureEmpty1P)
+{
+    GamePlayer& p1 = world.getPlayer(0);
+    // The base step uses a 15m interval, the largest timescale is 16h.
+    constexpr unsigned stepsPer16h = 4 * 16;
+    // Each timescale has NUM_STAT_STEPS buckets: fill all of them completely and wrap around the largest one.
+    constexpr unsigned numSteps = (NUM_STAT_STEPS + 1) * stepsPer16h;
+    // One wood (merchandise index 0) and some boats (index 13) per base step, so each timescale holds 4 times the
+    // amount of the one below it.
+    constexpr unsigned boatsPerStep = 3;
+    for([[maybe_unused]] const auto step : helpers::range(numSteps))
+    {
+        p1.increaseMerchandiseStatistic(GoodType::Wood);
+        for([[maybe_unused]] const auto j : helpers::range(boatsPerStep))
+            p1.increaseMerchandiseStatistic(GoodType::Boat);
+        p1.statisticStep();
+    }
+    const helpers::EnumArray<unsigned, StatisticTime> expectedFactors = {1, 4, 16, 64};
+    for(const auto t : helpers::enumRange<StatisticTime>())
+    {
+        const GamePlayer::Statistic& stat = p1.getStatistic(t);
+        const unsigned factor = expectedFactors[t];
+        BOOST_TEST_CONTEXT("time " << rttr::enumCast(t))
+        {
+            BOOST_TEST(stat.merchandiseData[0][stat.currentIndex] == factor);
+            BOOST_TEST(stat.merchandiseData[13][stat.currentIndex] == boatsPerStep * factor);
+        }
+    }
 }
