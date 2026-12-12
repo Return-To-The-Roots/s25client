@@ -4,7 +4,11 @@
 
 #pragma once
 
-#include <boost/dll/shared_library.hpp>
+#ifdef RTTR_STATIC_DRIVERS
+#    include "driver/StaticDriver.h"
+#else
+#    include <boost/dll/shared_library.hpp>
+#endif
 #include <boost/filesystem/path.hpp>
 #include <string>
 #include <type_traits>
@@ -46,15 +50,25 @@ public:
     template<typename T>
     T* getFunction(const std::string& name)
     {
+#ifdef RTTR_STATIC_DRIVERS
+        return reinterpret_cast<T*>(getStaticFunction(name));
+#else
         return dll.get<T>(name);
+#endif
     }
 
     /// Läd eine Liste von verfügbaren Treibern
     static std::vector<DriverItem> loadDriverList(DriverType dt);
 
 private:
+#ifdef RTTR_STATIC_DRIVERS
+    DriverType type = DriverType::Video;
+    const driver::StaticDriver* staticDriver = nullptr;
+    driver::StaticDriverFunction getStaticFunction(const std::string& name) const;
+#else
     boost::dll::shared_library dll;
     /// Checks if the library is valid. Puts either the name or the error message into nameOrError
     static bool checkLibrary(const bfs::path& path, DriverType dt, std::string& nameOrError);
+#endif
 };
 } // namespace drivers
