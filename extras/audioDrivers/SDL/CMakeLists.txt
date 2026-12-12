@@ -16,13 +16,10 @@ else()
         gather_dll_by_name(OGG libogg-0.dll)
     endif()
 
-    add_library(audioSDL SHARED ${RTTR_DRIVER_INTERFACE} AudioSDL.cpp AudioSDL.h)
+    rttr_add_driver_library(audioSDL audio AudioSDL.cpp AudioSDL.h)
     target_link_libraries(audioSDL PRIVATE audiodrv SDL_mixer::SDL_mixer)
     enable_warnings(audioSDL)
 
-    install(TARGETS audioSDL
-      RUNTIME DESTINATION ${RTTR_DRIVERDIR}/audio
-      LIBRARY DESTINATION ${RTTR_DRIVERDIR}/audio
-    )
+    rttr_install_driver_library(audioSDL audio)
     add_dependencies(drivers audioSDL)
 endif()

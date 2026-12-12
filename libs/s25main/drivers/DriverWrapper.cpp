@@ -15,6 +15,8 @@
 #include "s25util/error.h"
 #include <array>
 
+#ifndef RTTR_STATIC_DRIVERS // See DriverWrapperStatic.cpp
+
 namespace dll = boost::dll;
 
 namespace {
@@ -134,36 +136,36 @@ std::vector<DriverWrapper::DriverItem> DriverWrapper::loadDriverList(const Drive
 
     const auto driverDir = RTTRCONFIG.expandPath(s25::folders::driver) / getName(dt);
     std::string extension =
-#ifdef _WIN32
+#    ifdef _WIN32
       "dll";
-#else
-#    ifdef __APPLE__
-      "dylib";
 #    else
+#        ifdef __APPLE__
+      "dylib";
+#        else
       "so";
-#    endif // !__APPLE__
-#endif     // !_WIN32
+#        endif // !__APPLE__
+#    endif     // !_WIN32
 
     LOG.write(_("Searching for drivers in %s\n")) % driverDir;
     const std::vector<boost::filesystem::path> driverFiles = listDir(driverDir, extension, false);
 
     for(const auto& path : driverFiles)
     {
-#ifdef _WIN32
+#    ifdef _WIN32
         // check filename for "rls_*" / "dbg_*", to allow not specialized drivers (for cygwin builds)
         const std::string filename = path.filename().string();
         const std::array<std::string, 2> blacklistedPrefixes =
-#    ifdef _DEBUG
+#        ifdef _DEBUG
           {"rls_", "Release_"};
-#    else
+#        else
           {"dbg_", "Debug_"};
-#    endif
+#        endif
         const bool isBlacklisted = helpers::containsIf(blacklistedPrefixes, [&filename](const std::string& prefix) {
             return filename.substr(0, prefix.length()) == prefix;
         });
         if(isBlacklisted)
             continue;
-#endif
+#    endif
         std::string nameOrError;
         if(!checkLibrary(path, dt, nameOrError))
             LOG.write(_("Skipping %s: %s\n")) % path % nameOrError;
@@ -173,3 +175,5 @@ std::vector<DriverWrapper::DriverItem> DriverWrapper::loadDriverList(const Drive
     return driverList;
 }
 } // namespace drivers
+
+#endif // !RTTR_STATIC_DRIVERS
