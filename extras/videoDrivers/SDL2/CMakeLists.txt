@@ -7,6 +7,14 @@ find_package(SDL2 2.0.5)
 
 if(SDL2_FOUND)
     rttr_add_driver_library(videoSDL2 video VideoSDL2.cpp VideoSDL2.h icon.h icon.cpp)
+    if(IOS)
+        # Background execution needs UIKit and AVFoundation (Objective-C++)
+        enable_language(OBJCXX)
+        target_sources(videoSDL2 PRIVATE iosBackground.h iosBackground.mm iosDisplayLoop.h iosDisplayLoop.mm
+                                         iosMetalPresenter.h iosMetalPresenter.mm iosScreen.h iosScreen.mm)
+        set_source_files_properties(iosBackground.mm iosDisplayLoop.mm iosMetalPresenter.mm iosScreen.mm
+                                    PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+    endif()
 
     if(RTTR_OPENGL STREQUAL "GL4ES")
         if(NOT TARGET GL)

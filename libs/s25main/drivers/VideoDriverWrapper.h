@@ -98,6 +98,8 @@ public:
 
     // Nachrichtenschleife
     bool run();
+    /// Run a platform-native frame-driven main loop if supported by the driver; returns false to use the default loop
+    bool runMainLoop(bool (*step)(void*), void* userdata);
 
     void showErrorMessage(const std::string& title, const std::string& message);
 

@@ -6,6 +6,7 @@
 
 #include "driver/VideoDriver.h"
 #include <SDL.h>
+#include <optional>
 
 class VideoDriverLoaderInterface;
 struct VideoMode;
@@ -36,6 +37,17 @@ public:
 
     void showErrorMessage(const std::string& title, const std::string& message) override;
 
+    void setTextInput(bool enable, const Rect& textArea) override;
+    void updateTextInputRect(const Rect& textArea) override;
+
+    int getMaxDisplayFramerate() const override;
+    void setDisplayFramerate(int fps) override;
+    bool runMainLoop(bool (*step)(void*), void* userdata) override;
+
+    void setKeepScreenOn(bool keepOn) override;
+    void setKeepRunningInBackground(bool keepRunning) override;
+    void setDeferSystemGestures(bool defer) override;
+
     /// Get a timestamp
     unsigned long getTickCount() const override;
 
@@ -53,6 +65,9 @@ public:
     /// Get (device-dependent!) window pointer, HWND in Windows
     void* getMapPointer() const override;
 
+    /// Get the parts of the screen covered by system UI, in view coordinates
+    ScreenInsets getScreenInsets() const override;
+
     static void printError();
     static void printError(const std::string& msg);
 
@@ -61,7 +76,17 @@ private:
     void updateCurrentSizes();
     void moveWindowToCenter();
     void updateCurrentDisplayMode();
+    /// Translate a position in window coordinates (mouse and touch events) to view space
+    Position windowToView(Position windowPos) const;
+    /// Translate a position in view space to window coordinates
+    Position viewToWindow(Position viewPos) const;
+    /// Translate the position of a finger to view space
+    Position fingerToView(const SDL_TouchFingerEvent& ev) const;
 
     SDL_Window* window;
     SDL_GLContext context;
+#ifdef __IPHONEOS__
+    int pendingSwapsBeforeShow_ = -1;
+    std::optional<SDL_Rect> lastTextInputRect_;
+#endif
 };

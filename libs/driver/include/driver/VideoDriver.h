@@ -44,6 +44,15 @@ public:
     /// prüft auf Initialisierung.
     bool isInitialized() const override final { return initialized; }
     bool isOpenGL() const override { return true; }
+    /// Text input is always enabled by default
+    void setTextInput(bool /*enable*/, const Rect& /*textArea*/) override {}
+    /// The display refresh rate is fixed by default
+    int getMaxDisplayFramerate() const override { return 0; }
+    void setDisplayFramerate(int /*fps*/) override {}
+    /// Screen saver and background execution are left to the system by default
+    void setKeepScreenOn(bool /*keepOn*/) override {}
+    void setKeepRunningInBackground(bool /*keepRunning*/) override {}
+    void setDeferSystemGestures(bool /*defer*/) override {}
 
 protected:
     VideoMode findClosestVideoMode(VideoMode mode) const;

@@ -24,11 +24,16 @@ else()
     add_executable(s25client s25client.cpp commands.cpp ${s25client_RC})
 endif()
 
+target_link_libraries(s25client PRIVATE s25Main Boost::program_options Boost::nowide rttr::vld)
+
 if(ANDROID)
     find_package(SDL2 2.0.5) # SDL2 android needs a specific sdl function(SDL_main) as entry point.
-    target_link_libraries(s25client PRIVATE s25Main Boost::program_options Boost::nowide rttr::vld SDL2::SDL2)
-else()
-    target_link_libraries(s25client PRIVATE s25Main Boost::program_options Boost::nowide rttr::vld)
+    target_link_libraries(s25client PRIVATE SDL2::SDL2)
+elseif(IOS)
+    # On iOS main() becomes SDL_main, called by the app (or by SDL2main when run standalone)
+    find_package(SDL2 2.0.5 REQUIRED)
+    target_compile_definitions(s25client PRIVATE RTTR_IOS_SDL_MAIN)
+    target_link_libraries(s25client PRIVATE SDL2::SDL2main SDL2::SDL2)
 endif()
 
 add_dependencies(s25client drivers translations)
