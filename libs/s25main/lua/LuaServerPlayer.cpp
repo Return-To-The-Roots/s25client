@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "LuaServerPlayer.h"
+#include <stdexcept>
 #include "JoinPlayerInfo.h"
 #include "lua/LuaHelpers.h"
 #include "network/IGameLobbyController.h"
@@ -34,6 +35,8 @@ void LuaServerPlayer::Register(kaguya::State& state)
 
 void LuaServerPlayer::SetNation(lua::SafeEnum<Nation> nat)
 {
+    if(!IsSupportedNation(nat))
+        throw std::runtime_error("Unsupported nation ID in Brood standalone");
     player.nation = nat;
     lobbyServerController_.SetNation(playerId, nat);
 }

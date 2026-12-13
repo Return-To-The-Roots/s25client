@@ -4,6 +4,7 @@
 
 #include "nofLeatherWorker.h"
 #include "GamePlayer.h"
+#include "gameData/BroodBuildingPlacement.h"
 #include "LeatherLoader.h"
 #include "Loader.h"
 #include "SoundManager.h"
@@ -22,11 +23,15 @@ nofLeatherWorker::nofLeatherWorker(SerializedGameData& sgd, const unsigned obj_i
 
 void nofLeatherWorker::DrawWorking(DrawPoint drawPt)
 {
-    constexpr helpers::EnumArray<DrawPoint, Nation> offsets = {{{11, -41}, {21, -20}, {21, -17}, {24, -13}, {22, -14}}};
+    drawPt += BroodBuildingOffset(workplace->GetNation(), workplace->GetBuildingType());
+    constexpr helpers::EnumArray<DrawPoint, Nation> offsets = {{{11, -41}, {21, -20}, {21, -17}, {24, -13}, {22, -14},
+   {},
+   {},
+   {-20, 8}}};
 
     const unsigned now_id = GAMECLIENT.Interpolate(230, current_ev);
 
-    LOADER.GetPlayerImage("leather_bobs", bobIndex[BobType::LeatherworksWorkWindowAnimation] + (now_id % 23))
+    LOADER.GetWorkImage(world->GetPlayer(player).nation, "leather_bobs", bobIndex[BobType::LeatherworksWorkWindowAnimation] + (now_id % 23))
       ->DrawFull(drawPt + offsets[workplace->GetNation()], COLOR_WHITE, world->GetPlayer(workplace->GetPlayer()).color);
 
     // hammer sound

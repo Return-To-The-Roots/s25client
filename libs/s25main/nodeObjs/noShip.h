@@ -9,6 +9,7 @@
 #include "gameTypes/MapCoordinates.h"
 #include "gameTypes/MapTypes.h"
 #include "gameTypes/ShipDirection.h"
+#include "gameTypes/Nation.h"
 #include <list>
 #include <memory>
 #include <vector>
@@ -145,6 +146,7 @@ public:
 
     /// Gibt den Besitzer zurück
     unsigned char GetPlayerId() const { return ownerId_; }
+    Nation GetNation() const;
     /// Gibt die ID des Meeres zurück, auf dem es sich befindet
     SeaId GetSeaID() const { return seaId_; }
     /// Gibt den Schiffsnamen zurück

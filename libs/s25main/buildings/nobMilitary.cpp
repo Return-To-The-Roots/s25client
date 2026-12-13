@@ -6,6 +6,7 @@
 #include "EventManager.h"
 #include "FindWhConditions.h"
 #include "GamePlayer.h"
+#include "gameData/BroodBuildingPlacement.h"
 #include "GlobalGameSettings.h"
 #include "LeatherLoader.h"
 #include "Loader.h"
@@ -25,6 +26,7 @@
 #include "notifications/BuildingNote.h"
 #include "ogl/glArchivItem_Bitmap.h"
 #include "ogl/glArchivItem_Bitmap_Player.h"
+#include "ogl/TroopFlagMast.h"
 #include "pathfinding/FindPathReachable.h"
 #include "postSystem/PostMsgWithBuilding.h"
 #include "random/Random.h"
@@ -220,9 +222,13 @@ void nobMilitary::Draw(DrawPoint drawPt)
 {
     // Gebäude an sich zeichnen
     DrawBaseBuilding(drawPt);
+    drawPt += BroodBuildingOffset(nation, bldType_);
 
     // (max 4) Besatzungs-Fähnchen zeichnen
     auto flags = std::min<unsigned>(troops.size() + this->leave_house.size(), 4);
+
+    if(IsBroodNation(nation))
+        DrawTroopFlagMast(drawPt + TROOPS_FLAG_OFFSET[nation][size]);
 
     for(unsigned i = 0; i < flags; ++i)
     {

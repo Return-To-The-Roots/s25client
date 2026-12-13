@@ -9,6 +9,7 @@
 #include "SerializedGameData.h"
 #include "network/GameClient.h"
 #include "ogl/glArchivItem_Bitmap_Player.h"
+#include "ogl/TroopFlagMast.h"
 #include "world/GameWorld.h"
 #include "gameData/MilitaryConsts.h"
 #include <numeric>
@@ -354,6 +355,8 @@ void nobHQ::Draw(DrawPoint drawPt)
         const unsigned numSoldiers =
           std::accumulate(reserve_soldiers_available.begin(), reserve_soldiers_available.end(), GetNumSoldiers());
         DrawPoint flagsPos = drawPt + TROOPS_FLAG_HQ_OFFSET[nation];
+        if(IsBroodNation(nation))
+            DrawTroopFlagMast(flagsPos);
         for(auto i = std::min<unsigned>(numSoldiers, 4); i; --i)
         {
             glArchivItem_Bitmap_Player* bitmap =

@@ -26,7 +26,7 @@ nofShipWright::nofShipWright(const MapPoint pos, const unsigned char player, nob
 
 const unsigned SHIPWRIGHT_RADIUS = 8;
 const unsigned SHIPWRIGHT_WALKING_DISTANCE = 15;
-/// Arbeitszeit des Schiffsbauers beim Bauen von großen Schiffen
+/// Arbeitszeit des Schiffsbauers beim Bauen von groĂźen Schiffen
 const unsigned WORKING_TIME_SHIPS = 70;
 
 namespace {
@@ -45,18 +45,18 @@ void nofShipWright::HandleDerivedEvent(const unsigned /*id*/)
     {
         case State::Waiting1:
         {
-            // Herausfinden, was der Schiffsbauer als nächstes bauen soll
+            // Herausfinden, was der Schiffsbauer als nĂ¤chstes bauen soll
             if(static_cast<nobShipYard*>(workplace)->GetMode() == nobShipYard::Mode::Boats)
                 // in Handwerksmanier Boote herstellen
                 nofWorkman::HandleStateWaiting1();
             else
             {
-                // Wege müssen immer von der Flagge aus berechnet werden
+                // Wege mĂĽssen immer von der Flagge aus berechnet werden
                 MapPoint flagPos = world->GetNeighbour(pos, Direction::SouthEast);
                 const std::vector<MapPoint> possiblePts =
                   world->GetMatchingPointsInRadius(flagPos, SHIPWRIGHT_RADIUS, IsNotReserved(*world));
 
-                // Verfügbare Punkte, die geeignete Plätze darstellen würden
+                // VerfĂĽgbare Punkte, die geeignete PlĂ¤tze darstellen wĂĽrden
                 std::vector<MapPoint> available_points;
 
                 // Besitze ich noch ein Schiff, was gebaut werden muss?
@@ -76,7 +76,7 @@ void nofShipWright::HandleDerivedEvent(const unsigned /*id*/)
                     }
                 }
 
-                // Kein Schiff im Bau gefunden? Dann Plätzchen für ein neues Schiff suchen
+                // Kein Schiff im Bau gefunden? Dann PlĂ¤tzchen fĂĽr ein neues Schiff suchen
                 if(available_points.empty())
                 {
                     for(const auto& pt : possiblePts)
@@ -90,14 +90,14 @@ void nofShipWright::HandleDerivedEvent(const unsigned /*id*/)
                 // Punkte gefunden?
                 if(!available_points.empty())
                 {
-                    // Einen Punkt zufällig auswählen und dorthin laufen
+                    // Einen Punkt zufĂ¤llig auswĂ¤hlen und dorthin laufen
                     curShipBuildPos = RANDOM_ELEMENT(available_points);
                     StartWalkingToShip();
                 } else
                 {
                     // Nichts zu arbeiten gefunden
                     workplace->StartNotWorking();
-                    // Weiter warten, vielleicht gibts ja später wieder mal was
+                    // Weiter warten, vielleicht gibts ja spĂ¤ter wieder mal was
                     current_ev = GetEvMgr().AddEvent(this, JOB_CONSTS[job_].wait1_length, 1);
                 }
             }
@@ -105,21 +105,21 @@ void nofShipWright::HandleDerivedEvent(const unsigned /*id*/)
         break;
         case State::Work:
         {
-            // Sind wir an unserem Arbeitsplatz (dem Gebäude), wenn wir die Arbeit beendet haben, bauen wir nur Boote,
-            // ansonsten sind wir an unserem Schiff und bauen große Schiffe
+            // Sind wir an unserem Arbeitsplatz (dem GebĂ¤ude), wenn wir die Arbeit beendet haben, bauen wir nur Boote,
+            // ansonsten sind wir an unserem Schiff und bauen groĂźe Schiffe
             if(workplace->GetPos() == pos)
                 // Boote bauen
                 nofWorkman::HandleStateWork();
             else
             {
-                // fertig mit Arbeiten --> dann müssen die "Folgen des Arbeitens" ausgeführt werden
+                // fertig mit Arbeiten --> dann mĂĽssen die "Folgen des Arbeitens" ausgefĂĽhrt werden
                 WorkFinished();
                 // Objekt wieder freigeben
                 world->SetReserved(pos, false);
                 // Wieder nach Hause gehen
                 StartWalkingHome();
 
-                // Evtl. Sounds löschen
+                // Evtl. Sounds lĂ¶schen
                 if(was_sounding)
                 {
                     world->GetSoundMgr().stopSounds(*this);
@@ -157,7 +157,7 @@ void nofShipWright::StartWalkingToShip()
     workplace->is_working = true;
     // Waren verbrauchen
     workplace->ConsumeWares();
-    // Punkt für uns reservieren
+    // Punkt fĂĽr uns reservieren
     world->SetReserved(curShipBuildPos, true);
     // Anfangen zu laufen (erstmal aus dem Haus raus!)
     StartWalking(Direction::SouthEast);
@@ -165,7 +165,7 @@ void nofShipWright::StartWalkingToShip()
     workplace->StopNotWorking();
 }
 
-/// Ist ein bestimmter Punkt auf der Karte für den Schiffsbau geeignet
+/// Ist ein bestimmter Punkt auf der Karte fĂĽr den Schiffsbau geeignet
 /// poc: differene to original game: points at a sea which cant have a harbor are invalid (original as long as there is
 /// 1 harborpoint at any sea on the map any sea is valid)
 bool nofShipWright::IsPointGood(const MapPoint pt) const
@@ -198,7 +198,7 @@ void nofShipWright::WalkToWorkpoint()
     {
         // Punkt freigeben
         world->SetReserved(curShipBuildPos, false);
-        // Kein Weg führt mehr zum Ziel oder Punkt ist nich mehr in Ordnung --> wieder nach Hause gehen
+        // Kein Weg fĂĽhrt mehr zum Ziel oder Punkt ist nich mehr in Ordnung --> wieder nach Hause gehen
         StartWalkingHome();
     } else
     {
@@ -210,7 +210,7 @@ void nofShipWright::WalkToWorkpoint()
 void nofShipWright::StartWalkingHome()
 {
     state = State::WalkingHome;
-    // Fahne vor dem Gebäude anpeilen
+    // Fahne vor dem GebĂ¤ude anpeilen
     curShipBuildPos = world->GetNeighbour(workplace->GetPos(), Direction::SouthEast);
 
     // Zu Laufen anfangen
@@ -222,19 +222,19 @@ void nofShipWright::WalkHome()
     // Sind wir zu Hause angekommen? (genauer an der Flagge !!)
     if(pos == curShipBuildPos)
     {
-        // Weiteres übernimmt nofBuildingWorker
+        // Weiteres ĂĽbernimmt nofBuildingWorker
         WorkingReady();
         return;
     }
     const auto dir = world->FindHumanPath(pos, curShipBuildPos, SHIPWRIGHT_WALKING_DISTANCE);
-    // Weg suchen und ob wir überhaupt noch nach Hause kommen
+    // Weg suchen und ob wir ĂĽberhaupt noch nach Hause kommen
     if(dir)
     {
         // All good, let's start walking there
         StartWalking(*dir);
     } else
     {
-        // Kein Weg führt mehr nach Hause--> Rumirren
+        // Kein Weg fĂĽhrt mehr nach Hause--> Rumirren
         AbrogateWorkplace();
         StartWandering();
         Wander();
@@ -249,18 +249,18 @@ void nofShipWright::WorkAborted()
         world->SetReserved(curShipBuildPos, false);
 }
 
-/// Der Schiffsbauer hat einen Bauschritt bewältigt und geht wieder zurück zum Haus
+/// Der Schiffsbauer hat einen Bauschritt bewĂ¤ltigt und geht wieder zurĂĽck zum Haus
 void nofShipWright::WorkFinished()
 {
-    // Befindet sich an dieser Stelle schon ein Schiff oder müssen wir es erst noch hinsetzen?
+    // Befindet sich an dieser Stelle schon ein Schiff oder mĂĽssen wir es erst noch hinsetzen?
     if(world->GetGOT(pos) != GO_Type::Shipbuildingsite)
     {
-        // Ggf Zierobjekte löschen
+        // Ggf Zierobjekte lĂ¶schen
         auto* obj = world->GetSpecObj<noBase>(pos);
         if(obj)
         {
             if(obj->GetType() != NodalObjectType::Environment)
-                // Mittlerweile wurde anderes Objekt hierhin gesetzt --> können kein Schiff mehr bauen
+                // Mittlerweile wurde anderes Objekt hierhin gesetzt --> kĂ¶nnen kein Schiff mehr bauen
                 return;
 
             world->DestroyNO(pos);
@@ -268,7 +268,7 @@ void nofShipWright::WorkFinished()
 
         // Baustelle setzen
         world->SetNO(pos, new noShipBuildingSite(pos, player));
-        // Bauplätze drumrum neu berechnen
+        // BauplĂ¤tze drumrum neu berechnen
         world->RecalcBQAroundPointBig(pos);
     }
 
@@ -303,7 +303,7 @@ void nofShipWright::DrawWorking(DrawPoint drawPt)
         {
             unsigned id = GAMECLIENT.Interpolate(42, current_ev);
             unsigned graphics_id = ANIMATION[id];
-            LOADER.GetPlayerImage("rom_bobs", graphics_id)
+            LOADER.GetWorkImage(world->GetPlayer(player).nation, "rom_bobs", graphics_id)
               ->DrawFull(drawPt, COLOR_WHITE, world->GetPlayer(player).color);
 
             // Steh-Hammer-Sound
@@ -329,7 +329,7 @@ void nofShipWright::DrawOtherStates(DrawPoint drawPt)
         case State::WalkToWorkpoint:
         {
             // Schiffsbauer mit Brett zeichnen
-            DrawWalking(drawPt, LOADER.GetBob("jobs"), 92, false);
+            DrawWalking(drawPt, (IsBroodNation(world->GetPlayer(player).nation) ? LOADER.GetBob(ResourceId("bro_jobs")) : LOADER.GetBob("jobs")), 92, false);
         }
         break;
         default: return;

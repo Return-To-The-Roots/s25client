@@ -177,8 +177,8 @@ void nofCarrier::Draw(DrawPoint drawPt)
                         {
                             // Nein, dann Animation abspielen
                             LOADER
-                              .GetPlayerImage(
-                                "rom_bobs",
+                              .GetWorkImage(
+                                world->GetPlayer(player).nation, "rom_bobs",
                                 ANIMATIONS[fat ? 1 : 0][animation_id][(current_gf - next_animation) / FRAME_GF])
                               ->DrawFull(drawPt, COLOR_WHITE, world->GetPlayer(player).color);
                         } else // Silvesteregg
@@ -187,8 +187,22 @@ void nofCarrier::Draw(DrawPoint drawPt)
                               LOADER.GetPlayerImage("firework", (current_gf - next_animation) / 3 + 1);
 
                             if(bmp)
-                                bmp->DrawFull(drawPt - DrawPoint(26, 104), COLOR_WHITE, world->GetPlayer(player).color);
-                            else
+                            {
+                                if(IsBroodNation(world->GetPlayer(player).nation))
+                                {
+                                    // The shared Easter egg includes a Roman carrier in its bottom 20 pixels.
+                                    // Keep the fireworks above him, but use the current nation's carrier below.
+                                    if(bmp->getHeight() > 20u)
+                                    {
+                                        const Extent sparksSize(bmp->getWidth(), bmp->getHeight() - 20u);
+                                    static_cast<ITexture&>(*bmp).Draw(Rect(drawPt - DrawPoint(26, 104), sparksSize),
+                                                  Rect(DrawPoint(0, 0), sparksSize));
+                                    }
+                                    LOADER.getCarrierBobSprite(world->GetPlayer(player).nation, fat, GetCurMoveDir(), 2)
+                                      .draw(drawPt, COLOR_WHITE, world->GetPlayer(player).color);
+                                } else
+                                    bmp->DrawFull(drawPt - DrawPoint(26, 104), COLOR_WHITE, world->GetPlayer(player).color);
+                            } else
                             {
                                 SetNewAnimationMoment();
                                 animation = false;
@@ -201,14 +215,14 @@ void nofCarrier::Draw(DrawPoint drawPt)
                 {
                     LOADER.getCarrierBobSprite(world->GetPlayer(player).nation, fat, GetCurMoveDir(), 2)
                       .draw(drawPt, COLOR_WHITE, world->GetPlayer(player).color);
-                } else
+                } else if(!IsBroodNation(world->GetPlayer(player).nation))
                     // Steht und wartet (ohne Ware)
                     DrawShadow(drawPt, 0, GetCurMoveDir());
             } else if(state == CarrierState::WaitForWareSpace
                       || (waiting_for_free_node && !IsStoppedBetweenNodes() && carried_ware))
             {
                 // Steht und wartet (mit Ware)
-                LOADER.getCarrierSprite(carried_ware->type, fat, GetCurMoveDir(), 2)
+                LOADER.getCarrierSprite(world->GetPlayer(player).nation, carried_ware->type, fat, GetCurMoveDir(), 2)
                   .draw(drawPt, COLOR_WHITE, world->GetPlayer(player).color);
             } else
             {
@@ -268,12 +282,12 @@ void nofCarrier::Draw(DrawPoint drawPt)
             } else if(state == CarrierState::WaitForWare
                       || (waiting_for_free_node && !IsStoppedBetweenNodes() && !carried_ware))
             {
-                LOADER.getBoatCarrierSprite(GetCurMoveDir(), 0)
+                LOADER.getBoatCarrierSprite(world->GetPlayer(player).nation, GetCurMoveDir(), 0)
                   .draw(drawPt, 0xFFFFFFFF, world->GetPlayer(player).color);
             } else if(state == CarrierState::WaitForWareSpace
                       || (waiting_for_free_node && !IsStoppedBetweenNodes() && carried_ware))
             {
-                LOADER.getBoatCarrierSprite(GetCurMoveDir(), 0)
+                LOADER.getBoatCarrierSprite(world->GetPlayer(player).nation, GetCurMoveDir(), 0)
                   .draw(drawPt, 0xFFFFFFFF, world->GetPlayer(player).color);
 
                 // Ware im Boot zeichnen
@@ -285,7 +299,7 @@ void nofCarrier::Draw(DrawPoint drawPt)
                 drawPt += CalcFigurRelative();
 
                 // ruderndes Boot zeichnen
-                LOADER.getBoatCarrierSprite(GetCurMoveDir(), ani_step)
+                LOADER.getBoatCarrierSprite(world->GetPlayer(player).nation, GetCurMoveDir(), ani_step)
                   .draw(drawPt, 0xFFFFFFFF, world->GetPlayer(player).color);
 
                 // Läuft normal mit oder ohne Ware

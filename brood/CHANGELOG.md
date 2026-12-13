@@ -1,0 +1,7 @@
+# Brood v26 building access corrections — 22 November 2026
+
+Thirteen confirmed ground contacts corrected by intact translation, with matching door, work, sign and flag anchors. Barracks/skinner/storehouse +5,+5; coal mine/slaughterhouse +6,+6; tannery/armory +4,+4; winery/leatherworks +3,+3; hunter/metalworks +2,+2; fishery/iron smelter +1,+1. Enabled addon overrides match. Floating production signs remounted on the shell. Brewery/shipyard v25, accepted sawmill23, original woodcutter and all naval fixes retained.
+
+Pig farm has an open front gate and a shared visual passage through it for ordinary traffic and the breeder. The trough/feeding station and animal positions remain. Donkey road entry meets its existing authored work-route sill. Well has a generated right-side sheltered opening, preserving basin/crank/rim and all alpha; finished and construction target their respective native openings. Original saved door fields are not migrated. No balance, simulation map paths, movement events or save format changes; match v26 engines in multiplayer.
+
+Final gallery uses packed assets and engine-composed actors. Its routes are reconstructions, not live gameplay recordings. Special work waiting is compressed and animal overlays are omitted. Runtime tests do not prove every terrain/traffic arrangement. Read independent review and validation for the exact coverage. Raised pixels at mint/gold mine/quarry and the accepted sawmill do not establish new ground defects and were preserved.

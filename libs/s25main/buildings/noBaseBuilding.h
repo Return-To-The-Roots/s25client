@@ -27,6 +27,7 @@ protected:
     /// Doorpoints - Punkte, wo die Tür ist, bis wohin die Träger gehen dürfen
     int door_point_x;
     int door_point_y;
+    int CalcDoorPointX(int visualY) const;
 
     /// Ware Bescheid sagen, dass sie nicht mehr hierher kommen brauch
     void WareNotNeeded(Ware* ware);
@@ -62,7 +63,7 @@ public:
 
     /// Return the offset of the door, which is also where people disappear into the building, the builder is building
     /// and the wares are lying
-    Position GetDoorPoint() { return Position(GetDoorPointX(), GetDoorPointY()); }
+    Position GetDoorPoint();
     int GetDoorPointX();
     int GetDoorPointY() const { return door_point_y; }
 

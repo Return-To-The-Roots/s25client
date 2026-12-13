@@ -75,7 +75,7 @@ void nofHunter::DrawWorking(DrawPoint drawPt)
             {
                 // die Animation in dieser Richtung ist etwas anders als die in den restlichen
                 unsigned short id = GAMECLIENT.Interpolate(13, current_ev);
-                LOADER.GetPlayerImage("rom_bobs", 219 + id)->drawForPlayer(drawPt, owner.color);
+                LOADER.GetWorkImage(world->GetPlayer(player).nation, "rom_bobs", 219 + id)->drawForPlayer(drawPt, owner.color);
 
                 if(id == 12)
                 {
@@ -85,7 +85,7 @@ void nofHunter::DrawWorking(DrawPoint drawPt)
             } else
             {
                 unsigned short id = GAMECLIENT.Interpolate(8, current_ev);
-                LOADER.GetPlayerImage("rom_bobs", 1686 + rttr::enum_cast(shooting_dir + 2u) * 8 + id)
+                LOADER.GetWorkImage(world->GetPlayer(player).nation, "rom_bobs", 1686 + rttr::enum_cast(shooting_dir + 2u) * 8 + id)
                   ->drawForPlayer(drawPt, owner.color);
 
                 if(id == 7)
@@ -95,7 +95,8 @@ void nofHunter::DrawWorking(DrawPoint drawPt)
                 }
             }
 
-            DrawShadow(drawPt, 0, shooting_dir);
+            if(!IsBroodNation(world->GetPlayer(player).nation))
+                DrawShadow(drawPt, 0, shooting_dir);
         }
         break;
         case State::HunterEviscerating:
@@ -110,7 +111,7 @@ void nofHunter::DrawWorking(DrawPoint drawPt)
             else
                 draw_id = 244 + id - 36;
 
-            LOADER.GetPlayerImage("rom_bobs", draw_id)->drawForPlayer(drawPt, owner.color);
+            LOADER.GetWorkImage(world->GetPlayer(player).nation, "rom_bobs", draw_id)->drawForPlayer(drawPt, owner.color);
         }
         break;
     }

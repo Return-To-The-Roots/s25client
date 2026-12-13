@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "nofCatapultMan.h"
+#include "BroodCatapultAnimation.h"
 #include "CatapultStone.h"
 #include "EventManager.h"
 #include "GamePlayer.h"
@@ -50,26 +51,55 @@ void nofCatapultMan::WalkedDerived() {}
 
 void nofCatapultMan::DrawWorking(DrawPoint drawPt)
 {
+    if(workplace->GetNation() != Nation::BroodSwarm)
+        DrawMechanism(drawPt);
+}
+
+void nofCatapultMan::DrawMechanism(DrawPoint drawPt)
+{
+    if(workplace->GetNation() == Nation::BroodSwarm)
+    {
+        unsigned image = 1776;
+        const bool aiming = state == State::CatapultTargetBuilding;
+        if(aiming || state == State::CatapultBackoff)
+        {
+            // Sample the complete continuous path from the existing event clock.
+            // The event still releases the stone at exactly the original game frame.
+            const unsigned sample = std::min(broodCatapult::samples - 1,
+                GAMECLIENT.Interpolate(broodCatapult::samples - 1, current_ev));
+            image = broodCatapult::image(wheel_steps, !aiming, sample);
+            LOADER.GetWorkImage(Nation::BroodSwarm, "rom_bobs", image)->DrawFull(drawPt + DrawPoint(2, -21));
+            if(aiming)
+                LOADER.GetMapTexture(3100)->DrawFull(drawPt + broodCatapult::cup[wheel_steps + 3][sample]);
+        }
+        else
+            LOADER.GetWorkImage(Nation::BroodSwarm, "rom_bobs", image)->DrawFull(drawPt + DrawPoint(2, -21));
+        return;
+    }
     // Offset of the catapult
-    drawPt -= DrawPoint(7, 19);
+    drawPt += DrawPoint(-7, -19);
     switch(state)
     {
-        default: return;
+        default:
+            LOADER.GetWorkImage(workplace->GetNation(), "rom_bobs", 1776)->DrawFull(drawPt);
+            return;
         case State::CatapultTargetBuilding:
         {
             int step = GAMECLIENT.Interpolate(std::abs(wheel_steps) + 1, current_ev);
 
+            // Keep a visible loaded frame at the interpolation endpoint too.
+            step = std::min(step, std::abs(wheel_steps));
             if(step <= std::abs(wheel_steps))
             {
                 if(wheel_steps < 0)
                     step = -step;
 
                 // Katapult auf dem Dach mit Stein drehend zeichnen
-                LOADER.GetPlayerImage("rom_bobs", 1781 + (7 + step) % 6)->DrawFull(drawPt);
+                LOADER.GetWorkImage(world->GetPlayer(player).nation, "rom_bobs", 1781 + (7 + step) % 6)->DrawFull(drawPt);
             }
             // else
             //  // Katapult schießend zeichnen
-            //  LOADER.GetPlayerImage("rom_bobs", 1787+(7+wheel_steps)%6)->Draw(x-7,y-19);
+            //  LOADER.GetWorkImage(world->GetPlayer(player).nation, "rom_bobs", 1787+(7+wheel_steps)%6)->Draw(x-7,y-19);
         }
         break;
         case State::CatapultBackoff:
@@ -77,8 +107,11 @@ void nofCatapultMan::DrawWorking(DrawPoint drawPt)
             int step = GAMECLIENT.Interpolate((std::abs(wheel_steps) + 3) * 2, current_ev);
 
             if(step < 2 * 3)
-                // Katapult nach Schießen zeichnen (hin und her wippen
-                LOADER.GetPlayerImage("rom_bobs", 1787 + (step % 2) * 6 + (7 + wheel_steps) % 6)->DrawFull(drawPt);
+            {
+                const int direction = (7 + wheel_steps) % 6;
+                const int image = 1787 + (step % 2) * 6 + direction;
+                LOADER.GetWorkImage(world->GetPlayer(player).nation, "rom_bobs", image)->DrawFull(drawPt);
+            }
             else
             {
                 step = (step - 6) / 2;
@@ -87,7 +120,7 @@ void nofCatapultMan::DrawWorking(DrawPoint drawPt)
                     step = -(step);
 
                 // Katapult auf dem Dach mit Stein drehend zeichnen (zurück in Ausgangsposition: Richtung 4)
-                LOADER.GetPlayerImage("rom_bobs", 1775 + (7 + wheel_steps - step) % 6)->DrawFull(drawPt);
+                LOADER.GetWorkImage(world->GetPlayer(player).nation, "rom_bobs", 1775 + (7 + wheel_steps - step) % 6)->DrawFull(drawPt);
             }
         }
         break;
@@ -242,6 +275,11 @@ void nofCatapultMan::HandleDerivedEvent(const unsigned /*id*/)
 
             // Startpunkt bestimmen
             Position start = world->GetNodePos(pos) + STONE_STARTS[shooting_dir]; //-V557
+            if(workplace->GetNation() == Nation::BroodSwarm)
+            {
+                // Exactly the same anchor and actual map sprite used by the last loaded pose.
+                start = world->GetNodePos(pos) + broodCatapult::cup[wheel_steps + 3].back();
+            }
             // (Visuellen) Aufschlagpunkt bestimmen
             Position dest = world->GetNodePos(destMap);
 

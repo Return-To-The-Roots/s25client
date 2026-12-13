@@ -80,8 +80,9 @@ void nofFisher::DrawWorking(DrawPoint drawPt)
         }
     }
 
-    LOADER.GetPlayerImage("rom_bobs", draw_id)->DrawFull(drawPt, COLOR_WHITE, world->GetPlayer(player).color);
-    DrawShadow(drawPt, 0, Direction(fishing_dir));
+    LOADER.GetWorkImage(world->GetPlayer(player).nation, "rom_bobs", draw_id)->DrawFull(drawPt, COLOR_WHITE, world->GetPlayer(player).color);
+    if(!IsBroodNation(world->GetPlayer(player).nation))
+        DrawShadow(drawPt, 0, Direction(fishing_dir));
 }
 
 unsigned short nofFisher::GetCarryID() const

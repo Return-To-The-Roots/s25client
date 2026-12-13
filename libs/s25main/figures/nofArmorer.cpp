@@ -5,6 +5,7 @@
 #include "nofArmorer.h"
 #include "EventManager.h"
 #include "GamePlayer.h"
+#include "gameData/BroodBuildingPlacement.h"
 #include "GlobalGameSettings.h"
 #include "Loader.h"
 #include "SerializedGameData.h"
@@ -34,7 +35,11 @@ nofArmorer::nofArmorer(SerializedGameData& sgd, const unsigned obj_id)
 
 void nofArmorer::DrawWorking(DrawPoint drawPt)
 {
-    constexpr helpers::EnumArray<DrawPoint, Nation> offsets = {{{-10, 15}, {-11, 9}, {-14, 16}, {-19, 1}, {-11, 9}}};
+    drawPt += BroodBuildingOffset(workplace->GetNation(), workplace->GetBuildingType());
+    constexpr helpers::EnumArray<DrawPoint, Nation> offsets = {{{-10, 15}, {-11, 9}, {-14, 16}, {-19, 1}, {-11, 9},
+   {},
+   {},
+   {-22, 8}}};
 
     constexpr unsigned max_id = 280;
     const unsigned now_id = GAMECLIENT.Interpolate(max_id, current_ev);
@@ -43,7 +48,7 @@ void nofArmorer::DrawWorking(DrawPoint drawPt)
         const Nation wpNation = workplace->GetNation();
         const unsigned plColor = world->GetPlayer(player).color;
 
-        LOADER.GetPlayerImage("rom_bobs", 16 + (now_id % 8))
+        LOADER.GetWorkImage(world->GetPlayer(player).nation, "rom_bobs", 16 + (now_id % 8))
           ->DrawFull(drawPt + offsets[wpNation], COLOR_WHITE, plColor);
 
         if((now_id % 8) == 5)
@@ -65,6 +70,7 @@ unsigned short nofArmorer::GetCarryID() const
         {
             case Nation::Africans: return 60; //-V525
             case Nation::Japanese: return 58;
+            case Nation::BroodSwarm:
             case Nation::Romans: return 57;
             case Nation::Vikings: return 59;
             case Nation::Babylonians: return 58; // babylonians use japanese shield carry-animation

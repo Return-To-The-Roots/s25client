@@ -5,6 +5,7 @@
 #include "noBaseBuilding.h"
 #include "GameInterface.h"
 #include "GamePlayer.h"
+#include "gameData/BroodBuildingPlacement.h"
 #include "GlobalGameSettings.h"
 #include "Loader.h"
 #include "SerializedGameData.h"
@@ -165,35 +166,51 @@ noBaseBuilding::noBaseBuilding(SerializedGameData& sgd, const unsigned obj_id)
       door_point_x(sgd.PopSignedInt()), door_point_y(sgd.PopSignedInt())
 {}
 
+Position noBaseBuilding::GetDoorPoint()
+{
+    // Artwork revision25 changes only presentation. Old saves retain their original
+    // cached door coordinates; do not migrate or mutate serialized simulation state.
+    if(nation == Nation::BroodSwarm
+       && (bldType_ == BuildingType::Brewery || bldType_ == BuildingType::Shipyard))
+        return Position(CalcDoorPointX(9), 9);
+    if(nation == Nation::BroodSwarm)
+    {
+        if(bldType_ == BuildingType::Well)
+            return Position(GetType() == NodalObjectType::Buildingsite ? 3 : 7, -4);
+        if(bldType_ == BuildingType::PigFarm) return Position(-10, -10);
+        if(bldType_ == BuildingType::DonkeyBreeder) return Position(-2, -6);
+        const auto shift = BroodBuildingOffset(nation, bldType_);
+        if(shift.y != 0) return Position(CalcDoorPointX(shift.y), shift.y);
+    }
+    return Position(GetDoorPointX(), GetDoorPointY());
+}
+
+int noBaseBuilding::CalcDoorPointX(const int visualY) const
+{
+    const Position bldPos = world->GetNodePos(pos);
+    const Position flagPos = world->GetNodePos(GetFlagPos());
+    Position diff = flagPos - bldPos;
+
+    // We could have crossed the map border which results in unreasonable diffs
+    // clamp the diff to [-w/2,w/2],[-h/2, h/2] (maximum diffs)
+    const int mapWidth = world->GetWidth() * TR_W;
+    const int mapHeight = world->GetHeight() * TR_H;
+
+    if(diff.x < -mapWidth / 2)
+        diff.x += mapWidth;
+    else if(diff.x > mapWidth / 2)
+        diff.x -= mapWidth;
+    if(diff.y < -mapHeight / 2)
+        diff.y += mapHeight;
+    else if(diff.y > mapHeight / 2)
+        diff.y -= mapHeight;
+    return (visualY * diff.x) / diff.y;
+}
+
 int noBaseBuilding::GetDoorPointX()
 {
-    // Did we calculate the door point yet?
     if(door_point_x == 1000000)
-    {
-        // The door is on the line between the building and flag point. The position of the line is set by the y-offset
-        // this is why we need the x-offset here according to the equation x = m*y + n
-        // with n=0 (as door point is relative to building pos) and m = dx/dy
-        const Position bldPos = world->GetNodePos(pos);
-        const Position flagPos = world->GetNodePos(GetFlagPos());
-        Position diff = flagPos - bldPos;
-
-        // We could have crossed the map border which results in unreasonable diffs
-        // clamp the diff to [-w/2,w/2],[-h/2, h/2] (maximum diffs)
-        const int mapWidth = world->GetWidth() * TR_W;
-        const int mapHeight = world->GetHeight() * TR_H;
-
-        if(diff.x < -mapWidth / 2)
-            diff.x += mapWidth;
-        else if(diff.x > mapWidth / 2)
-            diff.x -= mapWidth;
-        if(diff.y < -mapHeight / 2)
-            diff.y += mapHeight;
-        else if(diff.y > mapHeight / 2)
-            diff.y -= mapHeight;
-
-        door_point_x = (door_point_y * diff.x) / diff.y;
-    }
-
+        door_point_x = CalcDoorPointX(door_point_y);
     return door_point_x;
 }
 

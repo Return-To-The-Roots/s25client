@@ -35,7 +35,7 @@ void nofFarmer::DrawWorking(DrawPoint drawPt)
 
     if(harvest)
     {
-        LOADER.GetPlayerImage("rom_bobs", 140 + (now_id = GAMECLIENT.Interpolate(88, current_ev)) % 8)
+        LOADER.GetWorkImage(world->GetPlayer(player).nation, "rom_bobs", 140 + (now_id = GAMECLIENT.Interpolate(88, current_ev)) % 8)
           ->DrawFull(drawPt, COLOR_WHITE, world->GetPlayer(player).color);
 
         // Evtl Sound abspielen
@@ -47,7 +47,7 @@ void nofFarmer::DrawWorking(DrawPoint drawPt)
 
     } else
     {
-        LOADER.GetPlayerImage("rom_bobs", 132 + GAMECLIENT.Interpolate(88, current_ev) % 8)
+        LOADER.GetWorkImage(world->GetPlayer(player).nation, "rom_bobs", 132 + GAMECLIENT.Interpolate(88, current_ev) % 8)
           ->DrawFull(drawPt, COLOR_WHITE, world->GetPlayer(player).color);
     }
 }

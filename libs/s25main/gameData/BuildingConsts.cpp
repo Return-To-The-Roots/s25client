@@ -379,6 +379,7 @@ const helpers::MultiEnumArray<SmokeConst, Nation, BuildingType> BUILDING_SMOKE_C
     babylonians[BuildingType::Ironsmelter] = SmokeConst(2, {-23, -36});
     babylonians[BuildingType::Bakery] = SmokeConst(4, {-27, -32});
     babylonians[BuildingType::Mint] = SmokeConst(3, {11, -58});
+    // Organic vents are part of the art; do not attach smoke at inherited chimney coordinates.
     return result;
 }();
 
@@ -409,5 +410,9 @@ const helpers::MultiEnumArray<DrawPoint, Nation, BuildingType> BUILDING_ARMOR_SI
     babylonians[BuildingType::Guardhouse] = DrawPoint(19, -11);
     babylonians[BuildingType::Watchtower] = DrawPoint(5, -28);
     babylonians[BuildingType::Fortress] = DrawPoint(20, -34);
+    // Keep coin and armor plaques on the same facade, vertically separated.
+    for(const auto type : {BuildingType::Barracks, BuildingType::Guardhouse,
+                           BuildingType::Watchtower, BuildingType::Fortress})
+        result[Nation::BroodSwarm][type] = BUILDING_SIGN_CONSTS[Nation::BroodSwarm][type] + DrawPoint(0, -8);
     return result;
 }();

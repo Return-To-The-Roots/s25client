@@ -27,4 +27,7 @@ constexpr std::array Portraits{PortraitInfo{gettext_noop("Octavianus"), Resource
                                PortraitInfo{gettext_noop("Shaka"), ResourceId("io"), 258},
                                PortraitInfo{gettext_noop("Todo"), ResourceId("io"), 262},
                                PortraitInfo{gettext_noop("Mnga Tscha"), ResourceId("io"), 257},
-                               PortraitInfo{gettext_noop("Nabonidus"), ResourceId("io_new"), 7}};
+                               PortraitInfo{gettext_noop("Nabonidus"), ResourceId("io_new"), 7},
+                               PortraitInfo{gettext_noop("Brood Matriarch"), ResourceId("io_new"), 21},
+                               PortraitInfo{gettext_noop("Brood Warlord"), ResourceId("io_new"), 22},
+                               PortraitInfo{gettext_noop("Brood Elder"), ResourceId("io_new"), 23}};

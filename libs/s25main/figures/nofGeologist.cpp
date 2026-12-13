@@ -89,7 +89,7 @@ void nofGeologist::Draw(DrawPoint drawPt)
 
             if(i < 6)
             {
-                LOADER.GetPlayerImage("rom_bobs", 324 + i)
+                LOADER.GetWorkImage(world->GetPlayer(player).nation, "rom_bobs", 324 + i)
                   ->DrawFull(drawPt, COLOR_WHITE, world->GetPlayer(player).color);
                 if(i == 4)
                 {
@@ -98,7 +98,7 @@ void nofGeologist::Draw(DrawPoint drawPt)
                 }
             } else if(i < 16)
             {
-                LOADER.GetPlayerImage("rom_bobs", 314 + i - 6)
+                LOADER.GetWorkImage(world->GetPlayer(player).nation, "rom_bobs", 314 + i - 6)
                   ->DrawFull(drawPt, COLOR_WHITE, world->GetPlayer(player).color);
                 if(i == 14)
                 {
@@ -107,7 +107,7 @@ void nofGeologist::Draw(DrawPoint drawPt)
                 }
             } else if(i < 28)
             {
-                LOADER.GetPlayerImage("rom_bobs", 324 + (i - 16) % 6)
+                LOADER.GetWorkImage(world->GetPlayer(player).nation, "rom_bobs", 324 + (i - 16) % 6)
                   ->DrawFull(drawPt, COLOR_WHITE, world->GetPlayer(player).color);
                 if(i == 20)
                 {
@@ -120,7 +120,7 @@ void nofGeologist::Draw(DrawPoint drawPt)
                 }
             } else if(i < 38)
             {
-                LOADER.GetPlayerImage("rom_bobs", 314 + i - 28)
+                LOADER.GetWorkImage(world->GetPlayer(player).nation, "rom_bobs", 314 + i - 28)
                   ->DrawFull(drawPt, COLOR_WHITE, world->GetPlayer(player).color);
                 if(i == 36)
                 {
@@ -129,7 +129,7 @@ void nofGeologist::Draw(DrawPoint drawPt)
                 }
             } else if(i < 50)
             {
-                LOADER.GetPlayerImage("rom_bobs", 324 + (i - 38) % 6)
+                LOADER.GetWorkImage(world->GetPlayer(player).nation, "rom_bobs", 324 + (i - 38) % 6)
                   ->DrawFull(drawPt, COLOR_WHITE, world->GetPlayer(player).color);
                 if(i == 42)
                 {
@@ -142,7 +142,7 @@ void nofGeologist::Draw(DrawPoint drawPt)
                 }
             } else if(i < 60)
             {
-                LOADER.GetPlayerImage("rom_bobs", 314 + i - 50)
+                LOADER.GetWorkImage(world->GetPlayer(player).nation, "rom_bobs", 314 + i - 50)
                   ->DrawFull(drawPt, COLOR_WHITE, world->GetPlayer(player).color);
                 if(i == 58)
                 {
@@ -151,7 +151,7 @@ void nofGeologist::Draw(DrawPoint drawPt)
                 }
             } else
             {
-                LOADER.GetPlayerImage("rom_bobs", 324 + (i - 60) % 6)
+                LOADER.GetWorkImage(world->GetPlayer(player).nation, "rom_bobs", 324 + (i - 60) % 6)
                   ->DrawFull(drawPt, COLOR_WHITE, world->GetPlayer(player).color);
                 if(i == 64)
                 {
@@ -182,12 +182,12 @@ void nofGeologist::Draw(DrawPoint drawPt)
 
             if(i < 7)
             {
-                LOADER.GetPlayerImage("rom_bobs", 357 + i)
+                LOADER.GetWorkImage(world->GetPlayer(player).nation, "rom_bobs", 357 + i)
                   ->DrawFull(drawPt, COLOR_WHITE, world->GetPlayer(player).color);
             } else
             {
                 std::array<unsigned char, 9> ids = {1, 0, 1, 2, 1, 0, 1, 2, 1};
-                LOADER.GetPlayerImage("rom_bobs", 361 + ids[i - 7])
+                LOADER.GetWorkImage(world->GetPlayer(player).nation, "rom_bobs", 361 + ids[i - 7])
                   ->DrawFull(drawPt, COLOR_WHITE, world->GetPlayer(player).color);
             }
 

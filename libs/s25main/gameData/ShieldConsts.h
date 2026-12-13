@@ -8,12 +8,14 @@
 #include "gameTypes/GoodTypes.h"
 #include "gameTypes/Nation.h"
 
-/// Umgekehrte Konvertierung: Gibt den Schildtyp für jede Nation an
+/// Umgekehrte Konvertierung: Gibt den Schildtyp fĂĽr jede Nation an
 constexpr helpers::EnumArray<GoodType, Nation> SHIELD_TYPES = {GoodType::ShieldAfricans, GoodType::ShieldJapanese,
                                                                GoodType::ShieldRomans, GoodType::ShieldVikings,
-                                                               GoodType::ShieldJapanese};
+                                                               GoodType::ShieldJapanese, {},
+   {},
+   GoodType::ShieldRomans};
 
-/// Macht ggf. aus den verschiedenen Schilden der Nationen jeweils immer das römische normale Schild für
+/// Macht ggf. aus den verschiedenen Schilden der Nationen jeweils immer das rĂ¶mische normale Schild fĂĽr
 /// die Warensysteme usw
 constexpr GoodType ConvertShields(const GoodType& good)
 {

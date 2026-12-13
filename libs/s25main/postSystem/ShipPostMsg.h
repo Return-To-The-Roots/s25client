@@ -5,12 +5,14 @@
 #pragma once
 
 #include "postSystem/PostMsg.h"
+#include "gameTypes/Nation.h"
 
 class noShip;
 
 /// Post message concerning a ship. Displays ships location and picture
 class ShipPostMsg : public PostMsg
 {
+    Nation nation_;
 public:
     /// Creates the message.
     /// Note: Ship object might get invalidated after this call so do not store!

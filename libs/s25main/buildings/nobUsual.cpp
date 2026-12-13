@@ -5,12 +5,14 @@
 #include "nobUsual.h"
 #include "EventManager.h"
 #include "GamePlayer.h"
+#include "gameData/BroodBuildingPlacement.h"
 #include "GlobalGameSettings.h"
 #include "Loader.h"
 #include "SerializedGameData.h"
 #include "Ware.h"
 #include "addons/const_addons.h"
 #include "figures/nofBuildingWorker.h"
+#include "figures/nofCatapultMan.h"
 #include "figures/nofPigbreeder.h"
 #include "helpers/EnumArray.h"
 #include "helpers/containerUtils.h"
@@ -41,7 +43,7 @@ nobUsual::nobUsual(BuildingType type, MapPoint pos, unsigned char player, Nation
 
     orderedWares.resize(BLD_WORK_DESC[bldType_].waresNeeded.size());
 
-    // Tür aufmachen,bis Gebäude besetzt ist
+    // TĂĽr aufmachen,bis GebĂ¤ude besetzt ist
     OpenDoor();
 
     GamePlayer& owner = world->GetPlayer(player);
@@ -108,7 +110,7 @@ void nobUsual::DestroyBuilding()
         orderedWare.clear();
     }
 
-    // Events löschen
+    // Events lĂ¶schen
     GetEvMgr().RemoveEvent(orderware_ev);
     GetEvMgr().RemoveEvent(productivity_ev);
 
@@ -123,16 +125,17 @@ void nobUsual::DestroyBuilding()
 
 void nobUsual::Draw(DrawPoint drawPt)
 {
-    // Gebäude an sich zeichnen
+    // GebĂ¤ude an sich zeichnen
     DrawBaseBuilding(drawPt);
+    drawPt += BroodBuildingOffset(nation, bldType_);
 
-    // Wenn Produktion gestoppt ist, Schild außen am Gebäude zeichnen zeichnen
+    // Wenn Produktion gestoppt ist, Schild auĂźen am GebĂ¤ude zeichnen zeichnen
     if(disableProductionVirtual)
         LOADER.GetMapTexture(46)->DrawFull(drawPt + BUILDING_SIGN_CONSTS[nation][bldType_]);
 
     // Rauch zeichnen
 
-    // Raucht dieses Gebäude und ist es in Betrieb? (nur arbeitende Gebäude rauchen schließlich)
+    // Raucht dieses GebĂ¤ude und ist es in Betrieb? (nur arbeitende GebĂ¤ude rauchen schlieĂźlich)
     if(is_working && BUILDING_SMOKE_CONSTS[nation][bldType_].type)
     {
         // Dann Qualm zeichnen (damit Qualm nicht synchron ist, x- und y- Koordinate als Unterscheidung
@@ -142,33 +145,36 @@ void nobUsual::Draw(DrawPoint drawPt)
           ->DrawFull(drawPt + BUILDING_SMOKE_CONSTS[nation][bldType_].offset, 0x99EEEEEE);
     }
 
-    // TODO: zusätzliche Dinge wie Mühlenräder, Schweinchen etc bei bestimmten Gebäuden zeichnen
+    // TODO: zusĂ¤tzliche Dinge wie MĂĽhlenrĂ¤der, Schweinchen etc bei bestimmten GebĂ¤uden zeichnen
 
-    // Bei Mühle, wenn sie nicht arbeitet, immer Mühlenräder (nichtdrehend) zeichnen
+    // Bei MĂĽhle, wenn sie nicht arbeitet, immer MĂĽhlenrĂ¤der (nichtdrehend) zeichnen
     if(bldType_ == BuildingType::Mill && !is_working)
     {
-        // Flügel der Mühle
+        // FlĂĽgel der MĂĽhle
         LOADER.GetNationImage(nation, 250 + 5 * 49)->DrawFull(drawPt);
-        // Schatten der Flügel
+        // Schatten der FlĂĽgel
         LOADER.GetNationImage(nation, 250 + 5 * 49 + 1)->DrawFull(drawPt, COLOR_SHADOW);
     }
     // Esel in den Kammer bei Eselzucht zeichnen
     else if(bldType_ == BuildingType::DonkeyBreeder)
     {
-        // Für alle Völker jeweils
+        // FĂĽr alle VĂ¶lker jeweils
         // X-Position der Esel
         constexpr helpers::EnumArray<std::array<DrawPoint, 3>, Nation> DONKEY_OFFSETS = {
           {{{{13, -9}, {26, -9}, {39, -9}}},
            {{{3, -17}, {16, -17}, {30, -17}}},
            {{{2, -21}, {15, -21}, {29, -21}}},
            {{{7, -17}, {18, -17}, {30, -17}}},
-           {{{3, -22}, {16, -22}, {30, -22}}}}};
+           {{{3, -22}, {16, -22}, {30, -22}}},
+   {},
+   {},
+   {{{-45, -10}, {-35, -12}, {-25, -10}}}}};
         // Animations-IDS des Esels
         const std::array<unsigned char, 25> DONKEY_ANIMATION = {
           {0, 1, 2, 3, 4, 5, 6, 7, 7, 7, 6, 5, 4, 4, 5, 6, 5, 7, 6, 5, 4, 3, 2, 1, 0}};
 
         // Die drei Esel zeichnen mithilfe von Globalanimation
-        // Anzahl hängt von Produktivität der Eselzucht ab:
+        // Anzahl hĂ¤ngt von ProduktivitĂ¤t der Eselzucht ab:
         // 0-29 - kein Esel
         // 30-60 - 1 Esel
         // 60-90 - 2 Esel
@@ -182,30 +188,37 @@ void nobUsual::Draw(DrawPoint drawPt)
         }
     }
     // Bei Katapulthaus Katapult oben auf dem Dach zeichnen, falls er nicht "arbeitet"
-    else if(bldType_ == BuildingType::Catapult && !is_working)
+    else if(bldType_ == BuildingType::Catapult && (!is_working || nation == Nation::BroodSwarm))
     {
-        LOADER.GetPlayerImage("rom_bobs", 1776)->DrawFull(drawPt - DrawPoint(7, 19));
+        if(nation == Nation::BroodSwarm && worker)
+            static_cast<nofCatapultMan*>(worker)->DrawMechanism(drawPt);
+        else
+            LOADER.GetWorkImage(nation, "rom_bobs", 1776)
+              ->DrawFull(drawPt + (IsBroodNation(nation) ? DrawPoint(2, -21) : DrawPoint(-7, -19)));
     }
 
     // Bei Schweinefarm Schweinchen auf dem Hof zeichnen
     else if(bldType_ == BuildingType::PigFarm && this->HasWorker())
     {
-        // Position der 5 Schweinchen für alle 4 Völker (1. ist das große Schwein)
+        // Position der 5 Schweinchen fĂĽr alle 4 VĂ¶lker (1. ist das groĂźe Schwein)
         constexpr helpers::EnumArray<std::array<DrawPoint, 5>, Nation> PIG_POSITIONS = {{
           //  gr. S. 1.klS 2. klS usw
           {{{3, -8}, {17, 3}, {-12, 4}, {-2, 10}, {-22, 11}}},    // Afrikaner
           {{{-16, 0}, {-37, 0}, {-32, 8}, {-16, 10}, {-22, 18}}}, // Japaner
-          {{{-15, 0}, {-4, 9}, {-22, 10}, {2, 19}, {-15, 20}}},   // Römer
+          {{{-15, 0}, {-4, 9}, {-22, 10}, {2, 19}, {-15, 20}}},   // RĂ¶mer
           {{{5, -5}, {25, -12}, {-7, 7}, {-23, 11}, {-10, 14}}},  // Wikinger
           {{{-16, 5}, {-37, 5}, {-32, -1}, {-16, 15}, {-27, 18}}} // Babylonier
-        }};
+        ,
+   {},
+   {},
+   {{{1, -10}, {-10, -2}, {-3, 1}, {6, -2}, {9, -7}}}}}; // Brood pen around the feeding trough
 
-        /// Großes Schwein zeichnen
+        /// GroĂźes Schwein zeichnen
         LOADER.GetMapTexture(2160)->DrawFull(drawPt + PIG_POSITIONS[nation][0], COLOR_SHADOW);
         LOADER.GetMapTexture(2100 + GAMECLIENT.GetGlobalAnimation(12, 3, 1, GetX() + GetY() + GetObjId()))
           ->DrawFull(drawPt + PIG_POSITIONS[nation][0]);
 
-        // Die 4 kleinen Schweinchen, je nach Produktivität
+        // Die 4 kleinen Schweinchen, je nach ProduktivitĂ¤t
         for(unsigned i = 1; i < std::min(unsigned(productivity) / 20u + 1u, 5u); ++i)
         {
             // A random (really, dice-rolled by hand:) ) order of the four possible pig animations, with eating three
@@ -220,7 +233,7 @@ void nobUsual::Draw(DrawPoint drawPt)
               ->DrawFull(drawPt + PIG_POSITIONS[nation][i]);
         }
 
-        // Ggf. Sounds abspielen (oink oink), da soll sich der Schweinezüchter drum kümmen
+        // Ggf. Sounds abspielen (oink oink), da soll sich der SchweinezĂĽchter drum kĂĽmmen
         dynamic_cast<nofPigbreeder*>(worker)->MakePigSounds(); //-V522
     }
     // Bei nubischen Bergwerken das Feuer vor dem Bergwerk zeichnen
@@ -278,14 +291,14 @@ void nobUsual::HandleEvent(const unsigned id)
                 lastOrderedWare = 0;
         }
 
-        // Nach ner bestimmten Zeit dann nächste Ware holen
+        // Nach ner bestimmten Zeit dann nĂ¤chste Ware holen
         orderware_ev = GetEvMgr().AddEvent(this, 210);
     }
 }
 
 void nobUsual::AddWare(std::unique_ptr<Ware> ware)
 {
-    // Gucken, um was für einen Warentyp es sich handelt und dann dort hinzufügen
+    // Gucken, um was fĂĽr einen Warentyp es sich handelt und dann dort hinzufĂĽgen
     const BldWorkDescription& workDesc = BLD_WORK_DESC[bldType_];
     for(unsigned char i = 0; i < workDesc.waresNeeded.size(); ++i)
     {
@@ -349,7 +362,7 @@ void nobUsual::WorkerLost()
         // Open the door till we get a new worker
         OpenDoor();
     }
-    // Produktivitätsevent ggf. abmelden
+    // ProduktivitĂ¤tsevent ggf. abmelden
     GetEvMgr().RemoveEvent(productivity_ev);
 
     // Waren-Bestell-Event abmelden

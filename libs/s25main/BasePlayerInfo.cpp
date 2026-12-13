@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include <stdexcept>
 #include "BasePlayerInfo.h"
 #include "helpers/serializeEnums.h"
 #include "gameData/PortraitConsts.h"
@@ -29,6 +30,8 @@ BasePlayerInfo::BasePlayerInfo(Serializer& ser, int serializedVersion, bool ligh
             portraitIndex = 0;
         }
         nation = helpers::popEnum<Nation>(ser);
+        if(!IsSupportedNation(nation))
+            throw std::runtime_error("Unsupported nation ID in Brood standalone");
         color = ser.PopUnsignedInt();
         team = helpers::popEnum<Team>(ser);
     }

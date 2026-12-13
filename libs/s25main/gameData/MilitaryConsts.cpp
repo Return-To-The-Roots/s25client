@@ -237,6 +237,15 @@ const helpers::EnumArray<helpers::MultiArray<FightAnimation, NUM_SOLDIER_RANKS, 
                                       {{2106, 2107, 2108, 2109, 2110, 2111, 2112, 2113},
                                        {2114, 2115, 2116, 2117, 2118, 2119, 2120, 2121},
                                        {2122, 2123, 2124, 2125, 2126, 2127, 2128, 2129}}}}}};
+    result[Nation::BroodSwarm] = result[Nation::Romans];
+    for(unsigned rank = 0; rank < NUM_SOLDIER_RANKS; ++rank)
+        for(unsigned side = 0; side < 2; ++side)
+        {
+            auto& animation = result[Nation::BroodSwarm][rank][side];
+            for(auto& id : animation.attacking) id += 9000;
+            for(auto& direction : animation.defending)
+                for(auto& id : direction) id += 9000;
+        }
     return result;
 }();
 
@@ -245,4 +254,7 @@ const helpers::EnumArray<std::array<uint16_t, NUM_SOLDIER_RANKS>, Nation> HIT_SO
    {1143, 1145, 1147, 1149, 1147},
    {895, 897, 899, 901, 899},
    {1372, 1374, 1376, 1378, 1380},
-   {2130, 2132, 2134, 2136, 2138}}};
+   {2130, 2132, 2134, 2136, 2138},
+   {},
+   {},
+   {9895, 9897, 9899, 9901, 9903}}};

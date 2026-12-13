@@ -8,11 +8,9 @@
 #include "mygettext/mygettext.h"
 #include "gameTypes/Nation.h"
 
-constexpr helpers::EnumArray<const char*, Nation> NationNames = {gettext_noop("Africans"), gettext_noop("Japanese"),
-                                                                 gettext_noop("Romans"), gettext_noop("Vikings"),
-                                                                 gettext_noop("Babylonians")};
+constexpr helpers::EnumArray<const char*, Nation> NationNames = {
+  gettext_noop("Africans"), gettext_noop("Japanese"), gettext_noop("Romans"), gettext_noop("Vikings"),
+  gettext_noop("Babylonians"), "", "", gettext_noop("Brood Swarm")};
 
-/// Konvertierungstabelle von RttR-Nation-Indizes in Original-S2-Nation-Indizes
-constexpr helpers::EnumArray<unsigned char, Nation> NATION_RTTR_TO_S2 = {
-  3, 2, 0, 1, 0 /* Babylonians get the roman figures where no others are used */
-};
+// Native S2 sprite sets; Babylonians and Brood use Roman gameplay defaults.
+constexpr helpers::EnumArray<unsigned char, Nation> NATION_RTTR_TO_S2 = {3, 2, 0, 1, 0, 0, 0, 0};

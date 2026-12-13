@@ -138,7 +138,7 @@ void nofPlaner::Draw(DrawPoint drawPt)
                 bobId = 253 + now_id - 41;
             else
                 bobId = 253 + now_id - 55;
-            LOADER.GetPlayerImage("rom_bobs", bobId)
+            LOADER.GetWorkImage(world->GetPlayer(player).nation, "rom_bobs", bobId)
               ->DrawFull(drawPt, COLOR_WHITE, world->GetPlayer(building_site->GetPlayer()).color);
 
             // Schaufel-Sound

@@ -19,13 +19,16 @@ nofMinter::nofMinter(SerializedGameData& sgd, const unsigned obj_id) : nofWorkma
 
 void nofMinter::DrawWorking(DrawPoint drawPt)
 {
-    constexpr helpers::EnumArray<DrawPoint, Nation> offsets = {{{19, -20}, {19, -11}, {22, -12}, {28, 1}, {16, -12}}};
+    constexpr helpers::EnumArray<DrawPoint, Nation> offsets = {{{19, -20}, {19, -11}, {22, -12}, {28, 1}, {16, -12},
+   {},
+   {},
+   {-22, 8}}};
 
     unsigned now_id = GAMECLIENT.Interpolate(136, current_ev);
 
     if(now_id < 91)
     {
-        LOADER.GetPlayerImage("rom_bobs", 84 + (now_id) % 8)
+        LOADER.GetWorkImage(world->GetPlayer(player).nation, "rom_bobs", 84 + (now_id) % 8)
           ->DrawFull(drawPt + offsets[workplace->GetNation()], COLOR_WHITE,
                      world->GetPlayer(workplace->GetPlayer()).color);
 

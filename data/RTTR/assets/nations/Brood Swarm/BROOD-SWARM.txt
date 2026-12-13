@@ -1,0 +1,1 @@
+Brood Swarm, nation ID 7. Roman gameplay, independent bro_ visual resources. Living chitin buildings, serpentine workers. See the shared project handoff/brood-swarm for masters, exporters and validation.

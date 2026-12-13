@@ -19,6 +19,7 @@
 #include "helpers/Range.h"
 #include "helpers/containerUtils.h"
 #include "ogl/MusicItem.h"
+#include "ogl/ProjectedShadow.h"
 #include "ogl/SoundEffectItem.h"
 #include "ogl/glArchivItem_Bitmap_Player.h"
 #include "ogl/glArchivItem_Bitmap_RLE.h"
@@ -105,6 +106,24 @@ glArchivItem_Bitmap* Loader::GetImage(const ResourceId& file, const std::string&
 glArchivItem_Bitmap_Player* Loader::GetPlayerImage(const ResourceId& file, unsigned nr)
 {
     return convertChecked<glArchivItem_Bitmap_Player*>(files_[file].archive[nr]);
+}
+
+glArchivItem_Bitmap_Player* Loader::GetWorkImage(Nation nation, const ResourceId& file, unsigned nr)
+{
+    if(IsBroodNation(nation))
+    {
+        glArchivItem_Bitmap_Player* sprite = nullptr;
+        if(file == ResourceId("rom_bobs")) sprite = GetPlayerImage(ResourceId("bro_work"), nr);
+        else if(file == ResourceId("wine_bobs")) sprite = GetPlayerImage(ResourceId("bro_wine"), nr);
+        else if(file == ResourceId("leather_bobs")) sprite = GetPlayerImage(ResourceId("bro_leather"), nr);
+        else if(file == ResourceId("charburner_bobs")) sprite = GetPlayerImage(ResourceId("bro_charburner"), nr);
+        if(sprite)
+        {
+            sprite->EnableProjectedWorkShadow(GetPaletteN("pal5"));
+            return sprite;
+        }
+    }
+    return GetPlayerImage(file, nr);
 }
 
 glFont* Loader::GetFont(FontSize size)
@@ -373,7 +392,7 @@ void Loader::LoadDummyGUIFiles()
         io.push(std::move(bmp));
     }
     libsiedler2::Archiv& io_new = files_["io_new"].archive;
-    for([[maybe_unused]] const auto id : helpers::range(21u))
+    for([[maybe_unused]] const auto id : helpers::range(24u))
     {
         auto bmp = std::make_unique<glArchivItem_Bitmap_Raw>();
         libsiedler2::PixelBufferBGRA buffer(1, 1);
@@ -485,6 +504,18 @@ NationResourcesSource getNationResourcesSource(const Nation nation, bool isWinte
     NationResourcesSource result;
     result.buildingsFilePath = nationFolder / buildingsFilename;
     result.iconsFilePath = nationFolder / iconsFilename;
+    if(rttr::enum_cast(nation) >= NUM_NATIVE_NATIONS)
+    {
+        // A loose archive is a complete source, not an override of a missing .lst file.
+        // Keep its resource ID unchanged so global/addon overrides still apply.
+        for(auto* path : {&result.buildingsFilePath, &result.iconsFilePath})
+        {
+            auto loosePath = *path;
+            loosePath.replace_extension();
+            if(bfs::is_directory(loosePath))
+                *path = std::move(loosePath);
+        }
+    }
     return result;
 }
 } // namespace
@@ -501,6 +532,8 @@ NationResourcesSource getNationResourcesSource(const Nation nation, bool isWinte
 bool Loader::LoadFilesAtGame(const std::string& mapGfxPath, bool isWinterGFX, const std::vector<Nation>& nations,
                              const std::vector<AddonId>& enabledAddons)
 {
+    if(std::any_of(nations.begin(), nations.end(), [](Nation nation) { return !IsSupportedNation(nation); }))
+        return false;
     initResourceFolders(nations, enabledAddons);
 
     namespace res = s25::resources;
@@ -512,6 +545,23 @@ bool Loader::LoadFilesAtGame(const std::string& mapGfxPath, bool isWinterGFX, co
 
     if(!LoadFiles(files) || !Load(ResourceId("map_new"), pal5))
         return false;
+
+    if(std::find(nations.begin(), nations.end(), Nation::BroodSwarm) != nations.end()
+       && !LoadResources({"bro_jobs", "bro_carrier", "bro_private", "bro_work", "bro_wine", "bro_leather", "bro_charburner", "bro_boat", "bro_boot"}))
+        return false;
+
+    if(std::find(nations.begin(), nations.end(), Nation::BroodSwarm) != nations.end())
+    {
+        auto& ships = GetArchive("bro_boot");
+        // Sailing hulls use authored water-contact shadows. Only shipyard
+        // construction stages retain the existing projected ground shadow.
+        for(unsigned index = 24; index < 30; index += 2)
+        {
+            const auto* sprite = dynamic_cast<const libsiedler2::baseArchivItem_Bitmap*>(ships.get(index));
+            if(sprite)
+                ships.set(index + 1, MakeProjectedShadow(*sprite, pal5));
+        }
+    }
 
     // Load nation building and icon graphics
     nation_gfx = nationIcons_ = {};
@@ -597,7 +647,7 @@ void Loader::fillCaches()
                 if(ANIMALCONSTS[species].shadow_id)
                 {
                     if(species == Species::Duck)
-                        // Ente Sonderfall, da gibts nur einen Schatten für jede Richtung!
+                        // Ente Sonderfall, da gibts nur einen Schatten fĂĽr jede Richtung!
                         bmp.addShadow(GetMapImage(ANIMALCONSTS[species].shadow_id));
                     else
                         // ansonsten immer pro Richtung einen Schatten
@@ -625,14 +675,17 @@ void Loader::fillCaches()
         }
     }
 
-    glArchivItem_Bob* bob_jobs = GetBob("jobs");
-    if(!bob_jobs)
+    glArchivItem_Bob* defaultJobs = GetBob("jobs");
+    if(!defaultJobs)
         throw std::runtime_error("jobs not found");
 
-    for(const auto nation : helpers::enumRange<Nation>())
+    for(const auto nation : PLAYABLE_NATIONS)
     {
         if(!nation_gfx[nation])
             continue;
+        auto* bob_jobs = IsBroodNation(nation) ? GetBob(ResourceId("bro_jobs")) : defaultJobs;
+        if(!bob_jobs)
+            throw std::runtime_error("nation jobs not found");
         // BUILDINGS
         for(const auto type : helpers::enumRange<BuildingType>())
         {
@@ -642,30 +695,41 @@ void Loader::fillCaches()
             sprites.skeleton.reset();
             sprites.door.reset();
 
+            const auto addBuildingShadow = [&](glSmartBitmap& target, libsiedler2::baseArchivItem_Bitmap* image,
+                                               libsiedler2::baseArchivItem_Bitmap* legacyShadow) {
+                if(IsBroodNation(nation) && image)
+                    target.addShadow(MakeProjectedShadow(*image, GetPaletteN("pal5")));
+                else
+                    target.addShadow(legacyShadow);
+            };
+
             if(type == BuildingType::Charburner)
             {
                 unsigned id = rttr::enum_cast(nation) * 8;
 
                 sprites.building.add(GetImageN("charburner", id + (isWinterGFX_ ? 6 : 1)));
-                sprites.building.addShadow(GetImageN("charburner", id + 2));
+                addBuildingShadow(sprites.building, GetImageN("charburner", id + (isWinterGFX_ ? 6 : 1)),
+                                  GetImageN("charburner", id + 2));
 
                 sprites.skeleton.add(GetImageN("charburner", id + 3));
-                sprites.skeleton.addShadow(GetImageN("charburner", id + 4));
+                addBuildingShadow(sprites.skeleton, GetImageN("charburner", id + 3), GetImageN("charburner", id + 4));
 
                 sprites.door.add(GetImageN("charburner", id + (isWinterGFX_ ? 7 : 5)));
             } else
             {
                 sprites.building.add(GetNationImage(nation, 250 + 5 * rttr::enum_cast(type)));
-                sprites.building.addShadow(GetNationImage(nation, 250 + 5 * rttr::enum_cast(type) + 1));
+                addBuildingShadow(sprites.building, GetNationImage(nation, 250 + 5 * rttr::enum_cast(type)),
+                                  GetNationImage(nation, 250 + 5 * rttr::enum_cast(type) + 1));
                 if(type == BuildingType::Headquarters)
                 {
                     // HQ has no skeleton, but we have a tent that can act as an HQ
                     sprites.skeleton.add(GetImageN("mis0bobs", 6));
-                    sprites.skeleton.addShadow(GetImageN("mis0bobs", 7));
+                    addBuildingShadow(sprites.skeleton, GetImageN("mis0bobs", 6), GetImageN("mis0bobs", 7));
                 } else
                 {
                     sprites.skeleton.add(GetNationImage(nation, 250 + 5 * rttr::enum_cast(type) + 2));
-                    sprites.skeleton.addShadow(GetNationImage(nation, 250 + 5 * rttr::enum_cast(type) + 3));
+                    addBuildingShadow(sprites.skeleton, GetNationImage(nation, 250 + 5 * rttr::enum_cast(type) + 2),
+                                      GetNationImage(nation, 250 + 5 * rttr::enum_cast(type) + 3));
                 }
                 sprites.door.add(GetNationImage(nation, 250 + 5 * rttr::enum_cast(type) + 4));
             }
@@ -680,7 +744,7 @@ void Loader::fillCaches()
         {
             for(const auto ani_step : helpers::range(8))
             {
-                // Flaggentyp berücksichtigen
+                // Flaggentyp berĂĽcksichtigen
                 int nr = ani_step + 100 + 20 * rttr::enum_cast(type);
 
                 glSmartBitmap& bmp = flag_cache[nation][type][ani_step];
@@ -707,12 +771,24 @@ void Loader::fillCaches()
                     const auto& spriteData = JOB_SPRITE_CONSTS[Job(job)];
                     const libsiedler2::ImgDir imgDir = toImgDir(dir);
 
-                    bmp.add(dynamic_cast<glArchivItem_Bitmap_Player*>(
-                      bob_jobs->getBody(spriteData.isFat(), imgDir, ani_step)));
-                    auto overlay =
-                      bob_jobs->getOverlay(spriteData.getBobId(Nation(nation)), spriteData.isFat(), imgDir, ani_step);
-                    bmp.add(dynamic_cast<glArchivItem_Bitmap_Player*>(overlay.first), overlay.second);
-                    bmp.addShadow(GetMapImage(900 + static_cast<unsigned>(imgDir) * 8 + ani_step));
+                    if(IsBroodNation(nation) && isSoldier(job))
+                    {
+                        // A complete Brood sprite replaces both shared worker body and equipment overlay.
+                        bmp.add(GetPlayerImage(ResourceId("bro_private"), (static_cast<unsigned>(job) - static_cast<unsigned>(Job::Private)) * 48
+                                                + static_cast<unsigned>(imgDir) * 8 + ani_step));
+                    } else
+                    {
+                        bmp.add(dynamic_cast<glArchivItem_Bitmap_Player*>(
+                          bob_jobs->getBody(spriteData.isFat(), imgDir, ani_step)));
+                        auto overlay = bob_jobs->getOverlay(
+                          spriteData.getBobId(IsBroodNation(nation) ? Nation::Romans : nation),
+                          spriteData.isFat(), imgDir, ani_step);
+                        bmp.add(dynamic_cast<glArchivItem_Bitmap_Player*>(overlay.first), overlay.second);
+                    }
+                    if(nation == Nation::BroodSwarm)
+                        bmp.addShadow(MakeProjectedShadow(*dynamic_cast<glArchivItem_Bitmap_Player*>(bob_jobs->getBody(spriteData.isFat(), imgDir, ani_step)), GetPaletteN("pal5")));
+                    else
+                        bmp.addShadow(GetMapImage(900 + static_cast<unsigned>(imgDir) * 8 + ani_step));
 
                     stp->add(bmp);
                 }
@@ -731,7 +807,10 @@ void Loader::fillCaches()
                 bmp.add(dynamic_cast<glArchivItem_Bitmap_Player*>(bob_jobs->getBody(true, imgDir, ani_step)));
                 auto overlay = bob_jobs->getOverlay(0, true, imgDir, ani_step);
                 bmp.add(dynamic_cast<glArchivItem_Bitmap_Player*>(overlay.first), overlay.second);
-                bmp.addShadow(GetMapImage(900 + static_cast<unsigned>(imgDir) * 8 + ani_step));
+                if(nation == Nation::BroodSwarm)
+                    bmp.addShadow(MakeProjectedShadow(*dynamic_cast<glArchivItem_Bitmap_Player*>(bob_jobs->getBody(true, imgDir, ani_step)), GetPaletteN("pal5")));
+                else
+                    bmp.addShadow(GetMapImage(900 + static_cast<unsigned>(imgDir) * 8 + ani_step));
 
                 stp->add(bmp);
             }
@@ -749,8 +828,8 @@ void Loader::fillCaches()
 
         libsiedler2::Archiv& romBobs = GetArchive("rom_bobs");
         const auto getAlternative = [&romBobs](unsigned id, unsigned altId) {
-            auto* bmp = convertChecked<glArchivItem_Bitmap_Player*>(romBobs[id]);
-            return bmp ? bmp : convertChecked<glArchivItem_Bitmap_Player*>(romBobs[altId]);
+            auto* bmp = convertChecked<glArchivItem_Bitmap_Player*>(romBobs.get(id));
+            return bmp ? bmp : convertChecked<glArchivItem_Bitmap_Player*>(romBobs.get(altId));
         };
         // Special handling for non-native nations: Use roman animations if own are missing
         const Nation fallbackNation = rttr::enum_cast(nation) < NUM_NATIVE_NATIONS ? nation : Nation::Romans;
@@ -875,81 +954,95 @@ void Loader::fillCaches()
         }
     }
 
-    // Boats
-    for(const auto dir : helpers::EnumRange<Direction>{})
+    // Separate boat-carrier art for Brood.
+    for(const auto boatNation : {Nation::Romans, Nation::BroodSwarm})
     {
-        for(const auto ani_step : helpers::range(8u))
+        if(IsBroodNation(boatNation) && !nation_gfx[boatNation]) continue;
+        const ResourceId boatResource = IsBroodNation(boatNation) ? ResourceId("bro_boat") : ResourceId("boat");
+        for(const auto dir : helpers::EnumRange<Direction>{})
         {
-            glSmartBitmap& bmp = getBoatCarrierSprite(dir, ani_step);
-
-            bmp.reset();
-
-            bmp.add(GetPlayerImage("boat", rttr::enum_cast(dir + 3u) * 8 + ani_step));
-            bmp.addShadow(GetMapImage(2048 + rttr::enum_cast(dir) % 3));
-
-            stp->add(bmp);
+            for(const auto ani_step : helpers::range(8u))
+            {
+                glSmartBitmap& bmp = getBoatCarrierSprite(boatNation, dir, ani_step);
+                bmp.reset();
+                bmp.add(GetPlayerImage(boatResource, rttr::enum_cast(dir + 3u) * 8 + ani_step));
+                if(IsBroodNation(boatNation))
+                    bmp.addShadow(MakeProjectedShadow(*GetPlayerImage(boatResource, rttr::enum_cast(dir + 3u) * 8 + ani_step), GetPaletteN("pal5")));
+                else
+                    bmp.addShadow(GetMapImage(2048 + rttr::enum_cast(dir) % 3));
+                stp->add(bmp);
+            }
         }
     }
 
     wineaddon::fillCache(*stp);
 
     // carrier_cache[ware][direction][animation_step][fat]
-    glArchivItem_Bob* bob_carrier = GetBob("carrier");
-    if(!bob_carrier)
-        throw std::runtime_error("carrier not found");
-
-    libsiedler2::Archiv& wine_bob_carrier = GetArchive("wine_bobs");
-    libsiedler2::Archiv& leather_bob_carrier = GetArchive("leather_bobs");
-
-    for(bool fat : {true, false})
+    for(const auto carrierNation : {Nation::Romans, Nation::BroodSwarm})
     {
-        for(const auto ware : helpers::EnumRange<GoodType>{})
+        if(IsBroodNation(carrierNation) && !nation_gfx[carrierNation])
+            continue;
+        glArchivItem_Bob* bob_carrier = IsBroodNation(carrierNation) ? GetBob(ResourceId("bro_carrier")) : GetBob("carrier");
+        if(!bob_carrier)
+            throw std::runtime_error("carrier not found");
+
+        libsiedler2::Archiv& wine_bob_carrier = GetArchive(IsBroodNation(carrierNation) ? ResourceId("bro_wine") : ResourceId("wine_bobs"));
+        libsiedler2::Archiv& leather_bob_carrier = GetArchive(IsBroodNation(carrierNation) ? ResourceId("bro_leather") : ResourceId("leather_bobs"));
+
+        for(bool fat : {true, false})
         {
-            for(Direction dir : helpers::EnumRange<Direction>{})
+            for(const auto ware : helpers::EnumRange<GoodType>{})
             {
-                for(const auto ani_step : helpers::range(8u))
+                for(Direction dir : helpers::EnumRange<Direction>{})
                 {
-                    glSmartBitmap& bmp = getCarrierSprite(ware, fat, dir, ani_step);
-                    bmp.reset();
+                    for(const auto ani_step : helpers::range(8u))
+                    {
+                        glSmartBitmap& bmp = getCarrierSprite(carrierNation, ware, fat, dir, ani_step);
+                        bmp.reset();
 
-                    // Japanese shield is missing
-                    const unsigned id =
-                      rttr::enum_cast((ware == GoodType::ShieldJapanese) ? GoodType::ShieldRomans : ware);
+                        // Japanese shield is missing
+                        const unsigned id =
+                          rttr::enum_cast((ware == GoodType::ShieldJapanese) ? GoodType::ShieldRomans : ware);
 
-                    const libsiedler2::ImgDir imgDir = toImgDir(dir);
+                        const libsiedler2::ImgDir imgDir = toImgDir(dir);
 
-                    if(ware == GoodType::Grapes)
-                    {
-                        const unsigned bodyIdx = static_cast<unsigned>(imgDir) * 8 + ani_step;
-                        bmp.add(dynamic_cast<glArchivItem_Bitmap_Player*>(wine_bob_carrier.get(
-                          wineaddon::bobIndex[fat ? wineaddon::BobTypes::FAT_CARRIER_CARRYING_GRAPES :
-                                                    wineaddon::BobTypes::THIN_CARRIER_CARRYING_GRAPES]
-                          + bodyIdx)));
-                    } else if(ware == GoodType::Wine)
-                    {
-                        bmp.add(dynamic_cast<glArchivItem_Bitmap_Player*>(bob_carrier->getBody(fat, imgDir, ani_step)));
-                        bmp.add(dynamic_cast<glArchivItem_Bitmap_Player*>(wine_bob_carrier.get(
-                          wineaddon::bobIndex[fat ? wineaddon::BobTypes::FAT_CARRIER_CARRYING_WINE :
-                                                    wineaddon::BobTypes::THIN_CARRIER_CARRYING_WINE]
-                          + static_cast<unsigned>(imgDir))));
-                    } else if(leatheraddon::isLeatherAddonGoodType(ware))
-                    {
-                        const auto carrierEnum = leatheraddon::wareToCarrierBobIndex(ware, fat);
-                        const unsigned bodyIdx = static_cast<unsigned>(imgDir) * 8 + ani_step;
-                        bmp.add(dynamic_cast<glArchivItem_Bitmap_Player*>(
-                          leather_bob_carrier.get(leatheraddon::bobIndex[carrierEnum] + bodyIdx)));
-                    } else
-                    {
-                        bmp.add(dynamic_cast<glArchivItem_Bitmap_Player*>(bob_carrier->getBody(fat, imgDir, ani_step)));
-                        auto overlay = bob_carrier->getOverlay(id, fat, imgDir, ani_step);
-                        bmp.add(dynamic_cast<glArchivItem_Bitmap_Player*>(overlay.first), overlay.second);
+                        if(ware == GoodType::Grapes)
+                        {
+                            const unsigned bodyIdx = static_cast<unsigned>(imgDir) * 8 + ani_step;
+                            bmp.add(dynamic_cast<glArchivItem_Bitmap_Player*>(wine_bob_carrier.get(
+                              wineaddon::bobIndex[fat ? wineaddon::BobTypes::FAT_CARRIER_CARRYING_GRAPES :
+                                                        wineaddon::BobTypes::THIN_CARRIER_CARRYING_GRAPES]
+                              + bodyIdx)));
+                        } else if(ware == GoodType::Wine)
+                        {
+                            bmp.add(dynamic_cast<glArchivItem_Bitmap_Player*>(bob_carrier->getBody(fat, imgDir, ani_step)));
+                            bmp.add(dynamic_cast<glArchivItem_Bitmap_Player*>(wine_bob_carrier.get(
+                              wineaddon::bobIndex[fat ? wineaddon::BobTypes::FAT_CARRIER_CARRYING_WINE :
+                                                        wineaddon::BobTypes::THIN_CARRIER_CARRYING_WINE]
+                              + static_cast<unsigned>(imgDir))));
+                        } else if(leatheraddon::isLeatherAddonGoodType(ware))
+                        {
+                            const auto carrierEnum = leatheraddon::wareToCarrierBobIndex(ware, fat);
+                            const unsigned bodyIdx = static_cast<unsigned>(imgDir) * 8 + ani_step;
+                            bmp.add(dynamic_cast<glArchivItem_Bitmap_Player*>(
+                              leather_bob_carrier.get(leatheraddon::bobIndex[carrierEnum] + bodyIdx)));
+                        } else
+                        {
+                            bmp.add(dynamic_cast<glArchivItem_Bitmap_Player*>(bob_carrier->getBody(fat, imgDir, ani_step)));
+                            auto overlay = bob_carrier->getOverlay(id, fat, imgDir, ani_step);
+                            bmp.add(dynamic_cast<glArchivItem_Bitmap_Player*>(overlay.first), overlay.second);
+                        }
+                        if(carrierNation == Nation::BroodSwarm)
+                            bmp.addShadow(MakeProjectedShadow(*dynamic_cast<glArchivItem_Bitmap_Player*>(bob_carrier->getBody(fat, imgDir, ani_step)), GetPaletteN("pal5")));
+                        else
+                            bmp.addShadow(GetMapImage(900 + static_cast<unsigned>(imgDir) * 8 + ani_step));
+
+                        stp->add(bmp);
                     }
-                    bmp.addShadow(GetMapImage(900 + static_cast<unsigned>(imgDir) * 8 + ani_step));
-
-                    stp->add(bmp);
                 }
             }
         }
+
     }
 
     // gateway animation :)

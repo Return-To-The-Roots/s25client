@@ -5,6 +5,7 @@
 #include "nofIronfounder.h"
 
 #include "GamePlayer.h"
+#include "gameData/BroodBuildingPlacement.h"
 #include "Loader.h"
 #include "SoundManager.h"
 #include "buildings/nobUsual.h"
@@ -20,13 +21,17 @@ nofIronfounder::nofIronfounder(SerializedGameData& sgd, const unsigned obj_id) :
 
 void nofIronfounder::DrawWorking(DrawPoint drawPt)
 {
-    const helpers::EnumArray<DrawPoint, Nation> offsets = {{{-22, 12}, {-23, 3}, {-19, 8}, {-18, 4}, {-33, 7}}};
+    drawPt += BroodBuildingOffset(workplace->GetNation(), workplace->GetBuildingType());
+    const helpers::EnumArray<DrawPoint, Nation> offsets = {{{-22, 12}, {-23, 3}, {-19, 8}, {-18, 4}, {-33, 7},
+   {},
+   {},
+   {-22, 8}}};
 
     unsigned now_id = GAMECLIENT.Interpolate(272, current_ev);
 
     if(now_id < 182)
     {
-        LOADER.GetPlayerImage("rom_bobs", 100 + (now_id % 8))
+        LOADER.GetWorkImage(world->GetPlayer(player).nation, "rom_bobs", 100 + (now_id % 8))
           ->DrawFull(drawPt + offsets[workplace->GetNation()], COLOR_WHITE,
                      world->GetPlayer(workplace->GetPlayer()).color);
 

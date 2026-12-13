@@ -18,7 +18,7 @@ constexpr helpers::EnumArray<BuildingCost, BuildingType> BUILDING_COSTS = {
    {4, 0}, {2, 2}, {4, 2}, {2, 0}, {2, 0}, {2, 0}, {2, 0}, {2, 2}, {2, 0}, {2, 2}, {2, 2}, {2, 2}, {2, 2}, {4, 3},
    {3, 3}, {4, 3}, {0, 0}, {2, 2}, {2, 2}, {2, 2}, {2, 2}, {2, 0}, {2, 3}, {3, 3}, {3, 3}, {4, 6}}};
 
-// Bauqualitäten der Gebäude
+// BauqualitĂ¤ten der GebĂ¤ude
 constexpr helpers::EnumArray<BuildingQuality, BuildingType> BUILDING_SIZE = {
   {BuildingQuality::Castle, BuildingQuality::Hut,    BuildingQuality::Hut,     BuildingQuality::Hut,
    BuildingQuality::House,  BuildingQuality::Castle, BuildingQuality::House,   BuildingQuality::Castle,
@@ -89,7 +89,7 @@ constexpr helpers::MultiEnumArray<DrawPoint, Nation, BuildingType> BUILDING_SIGN
      {20, -2},  {12, -14}, {14, -13},  {13, -14}, {0, 0},    {4, -18},   {0, 0},     {-8, -6},   {0, 0},     {-13, -7},
      {14, -11}, {15, -10}, {-13, -7},  {16, -11}, {21, -3},  {-6, -2},   {14, -14},  {-26, -17}, {30, -25},  {0, 0},
      {0, 0},    {0, -22},  {-30, -13}, {35, -20}, {13, -34}, {19, -15},  {-22, -10}, {37, -13},  {-15, -36}, {0, 0}}},
-   // Römer
+   // RĂ¶mer
    {{{0, 0},   {15, -3}, {14, -2},  {13, -7},  {0, 0},    {36, -12}, {-8, -8},  {12, -19},  {-6, -2},   {20, -39},
      {15, -2}, {26, 4},  {21, 4},   {21, 4},   {0, 0},    {-15, -8}, {0, 0},    {-29, -10}, {0, 0},     {-4, 4},
      {7, -20}, {3, -13}, {0, 0},    {22, -8},  {18, -11}, {6, -14},  {23, -10}, {-28, -12}, {35, -27},  {0, 0},
@@ -103,12 +103,19 @@ constexpr helpers::MultiEnumArray<DrawPoint, Nation, BuildingType> BUILDING_SIGN
    {{{0, 0},    {19, -6},  {19, -20}, {-7, -3},  {5, -15},  {-32, -20}, {4, -16}, {10, -18},  {3, -18},  {20, -10},
      {15, -10}, {15, -10}, {15, -10}, {15, -10}, {0, 0},    {15, -31},  {13, -5}, {-5, -13},  {15, -20}, {15, -1},
      {11, -7},  {1, -22},  {7, -12},  {14, -16}, {21, -18}, {13, -11},  {5, -17}, {-2, -29},  {18, -20}, {0, 0},
-     {0, 0},    {14, -13}, {3, -17},  {0, -18},  {12, -10}, {16, 0},    {4, -16}, {-15, -11}, {-24, -9}, {0, 0}}}}};
+     {0, 0},    {14, -13}, {3, -17},  {0, -18},  {12, -10}, {16, 0},    {4, -16}, {-15, -11}, {-24, -9}, {0, 0}}},
+   {},
+   {},
+   // Brood signs mounted on the front shell plates, not inherited Roman positions.
+   {{{0, 0},   {-23, -10}, {-23, -16},  {-18, -18},  {-22, -22},    {12, -8},  {-8, -8},  {8, -12},   {-2, -16},   {-32, -23},
+     {15, -2}, {-13, -20},  {21, 4},   {21, 4},   {0, 0},    {-6, -11}, {0, 0},    {-29, -10}, {-15, -16},     {-4, 4},
+     {7, -20}, {3, -13}, {-9, -16},    {-14, -4},  {-10, -18}, {-12, -21},  {-10, -17}, {-28, -12}, {-26, -25},  {0, 0},
+     {0, 0},   {2, -21}, {15, -13}, {11, -30}, {23, -5},  {-6, -28},  {-4, -10},  {41, -43},  {-18, -30}, {0, 0}}}}};
 
 /// Offset of the armor stop signs per building
 extern const helpers::MultiEnumArray<DrawPoint, Nation, BuildingType> BUILDING_ARMOR_SIGN_CONSTS;
 
-/// Position der nubischen Feuer für alle 4 Bergwerke
+/// Position der nubischen Feuer fĂĽr alle 4 Bergwerke
 /// (Granit, Kohle, Eisen, Gold)
 constexpr std::array<DrawPoint, 4> NUBIAN_MINE_FIRE = {{
   {31, -18},
@@ -117,5 +124,5 @@ constexpr std::array<DrawPoint, 4> NUBIAN_MINE_FIRE = {{
   {32, -10},
 }};
 
-/// Hilfetexte für Gebäude
+/// Hilfetexte fĂĽr GebĂ¤ude
 extern const helpers::EnumArray<const char*, BuildingType> BUILDING_HELP_STRINGS;

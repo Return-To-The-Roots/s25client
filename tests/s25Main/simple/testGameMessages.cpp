@@ -138,7 +138,7 @@ BOOST_AUTO_TEST_CASE(Serialization)
             player.aiInfo.type = randomEnum<AI::Type>();
             player.aiInfo.level = randomEnum<AI::Level>();
             player.name = randString();
-            player.nation = randomEnum<Nation>();
+            player.nation = PLAYABLE_NATIONS[randomValue(0u, 5u)];
             player.color = randomValue<unsigned>();
             player.team = randomEnum<Team>();
             player.isHost = randomBool();
@@ -158,7 +158,7 @@ BOOST_AUTO_TEST_CASE(Serialization)
         BOOST_TEST(msgOut->aiInfo == msgIn.aiInfo);
     }
     {
-        const GameMessage_Player_Nation msgIn(randomValue<uint8_t>(), randomEnum<Nation>());
+        const GameMessage_Player_Nation msgIn(randomValue<uint8_t>(), PLAYABLE_NATIONS[randomValue(0u, 5u)]);
         const auto msgOut = serializeDeserializeMessage(msgIn);
         BOOST_TEST(msgOut->player == msgIn.player);
         BOOST_TEST(msgOut->nation == msgIn.nation);
@@ -313,6 +313,35 @@ BOOST_AUTO_TEST_CASE(Serialization)
             BOOST_TEST(msgOut2->entries[i].srcLine == msgIn2.entries[i].srcLine);
             BOOST_TEST(msgOut2->entries[i].objId == msgIn2.entries[i].objId);
         }
+    }
+}
+
+BOOST_AUTO_TEST_CASE(StandaloneNationSerialization)
+{
+    for(const auto nation : PLAYABLE_NATIONS)
+    {
+        const GameMessage_Player_Nation message(0, nation);
+        const auto decoded = serializeDeserializeMessage(message);
+        BOOST_TEST(decoded->nation == nation);
+
+        BasePlayerInfo player;
+        player.nation = nation;
+        player.ps = PlayerState::Occupied;
+        Serializer serializer;
+        player.Serialize(serializer, false);
+        BasePlayerInfo restored(serializer, 1, false);
+        BOOST_TEST(restored.nation == nation);
+    }
+    for(const auto id : {5u, 6u})
+    {
+        const GameMessage_Player_Nation message(0, static_cast<Nation>(id));
+        BOOST_CHECK_THROW(serializeDeserializeMessage(message), std::runtime_error);
+        BasePlayerInfo player;
+        player.nation = static_cast<Nation>(id);
+        player.ps = PlayerState::Occupied;
+        Serializer serializer;
+        player.Serialize(serializer, false);
+        BOOST_CHECK_THROW((BasePlayerInfo(serializer, 1, false)), std::runtime_error);
     }
 }
 

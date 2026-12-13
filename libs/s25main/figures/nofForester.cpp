@@ -49,7 +49,7 @@ void nofForester::DrawWorking(DrawPoint drawPt)
 {
     unsigned short now_id = GAMECLIENT.Interpolate(36, current_ev);
     // Baum pflanzen
-    LOADER.GetPlayerImage("rom_bobs", 48 + now_id)->DrawFull(drawPt, COLOR_WHITE, world->GetPlayer(player).color);
+    LOADER.GetWorkImage(world->GetPlayer(player).nation, "rom_bobs", 48 + now_id)->DrawFull(drawPt, COLOR_WHITE, world->GetPlayer(player).color);
 
     // Schaufel-Sound
     if(now_id == 7 || now_id == 18)

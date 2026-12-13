@@ -26,12 +26,33 @@ nofDonkeybreeder::nofDonkeybreeder(SerializedGameData& sgd, unsigned obj_id) : n
 void nofDonkeybreeder::DrawWorking(DrawPoint drawPt)
 {
     const Nation nation = workplace->GetNation();
-    constexpr helpers::EnumArray<DrawPoint, Nation> walk_start = {{{2, 2}, {-6, -6}, {-7, -7}, {-7, -7}, {-6, -6}}};
-    const helpers::EnumArray<int8_t, Nation> walk_length = {22, 19, 19, 23, 19};
+    constexpr helpers::EnumArray<DrawPoint, Nation> walk_start = {{{2, 2}, {-6, -6}, {-7, -7}, {-7, -7}, {-6, -6},
+   {},
+   {},
+   {-7, -7}}};
+    const helpers::EnumArray<int8_t, Nation> walk_length = {22, 19, 19, 23, 19, {},
+   {},
+   19};
     const unsigned color = world->GetPlayer(player).color;
 
     unsigned now_id = GAMECLIENT.Interpolate(9600, current_ev);
     DrawPoint walkBasePos = drawPt + walk_start[nation];
+    if(IsBroodNation(nation))
+    {
+        // The Brood pen is left of the entrance; approach along its front edge.
+        const DrawPoint entrance(-2, -6), feeding(-46, 3);
+        if(now_id < 1200)
+            LOADER.getBobSprite(nation, Job::DonkeyBreeder, Direction::West, (now_id / 70) % 8)
+              .draw(drawPt + entrance + (feeding - entrance) * now_id / 1200, COLOR_WHITE, color);
+        else if(now_id < 2000)
+            LOADER.GetWorkImage(nation, "rom_bobs", 291 + (now_id - 1200) / 100)
+              ->DrawFull(drawPt + feeding, COLOR_WHITE, color);
+        else if(now_id < 3200)
+            LOADER.getBobSprite(nation, Job::DonkeyBreeder, Direction::East, (now_id / 70) % 8)
+              .draw(drawPt + feeding + (entrance - feeding) * (now_id - 2000) / 1200, COLOR_WHITE, color);
+        return;
+    }
+
 
     if(now_id < 400)
     {
@@ -42,7 +63,7 @@ void nofDonkeybreeder::DrawWorking(DrawPoint drawPt)
         LOADER.getBobSprite(nation, Job::DonkeyBreeder, Direction::East, ((now_id - 400) / 70) % 8)
           .draw(walkBasePos + DrawPoint((now_id - 400) / 800, 4), COLOR_WHITE, color);
     else if(now_id < 2000)
-        LOADER.GetPlayerImage("rom_bobs", 291 + (now_id - 1200) / 100)
+        LOADER.GetWorkImage(world->GetPlayer(player).nation, "rom_bobs", 291 + (now_id - 1200) / 100)
           ->DrawFull(walkBasePos + DrawPoint(walk_length[nation] + 4, 4), COLOR_WHITE, color);
     else if(now_id < 2800)
         LOADER.getBobSprite(nation, Job::DonkeyBreeder, Direction::West, ((now_id - 2000) / 70) % 8)
@@ -66,7 +87,7 @@ helpers::OptionalEnum<GoodType> nofDonkeybreeder::ProduceWare()
 
 void nofDonkeybreeder::WorkFinished()
 {
-    // Straße und Zielflagge für Esel suchen
+    // StraĂźe und Zielflagge fĂĽr Esel suchen
     noRoadNode* flag_goal;
     RoadSegment* road = world->GetPlayer(player).FindRoadForDonkey(*workplace, &flag_goal);
 
@@ -75,7 +96,7 @@ void nofDonkeybreeder::WorkFinished()
     world->GetPlayer(player).IncreaseInventoryJob(Job::PackDonkey, 1);
     donkey->InitializeRoadWalking(world->GetSpecObj<noRoadNode>(pos)->GetRoute(Direction::SouthEast), 0, true);
 
-    // Wenn keine Straße gefunden wurde, muss er nach Hause gehen
+    // Wenn keine StraĂźe gefunden wurde, muss er nach Hause gehen
     if(!road)
         donkey->GoHome();
     else

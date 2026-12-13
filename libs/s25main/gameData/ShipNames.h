@@ -23,7 +23,7 @@ constexpr helpers::EnumArray<std::array<const char*, 55>, Nation> ship_names = {
                   "Naomi",  "Natsuki", "Noriko",  "Reika",  "Sachiko", "Sadako", "Sakura", "Satsuki",
                   "Sayuri", "Setsuko", "Shigeko", "Teiko",  "Tomomi",  "Umeko",  "Yoko",   "Yoshiko",
                   "Youko",  "Yukiko",  "Yumi",    "Yumiko", "Yuna",    "Yuuka",  "Yuzuki"},
-   /* Römer */ {"Antia",      "Ateia",    "Aurelia",  "Camilia",   "Claudia",  "Duccia",   "Epidia",    "Equitia",
+   /* RĂ¶mer */ {"Antia",      "Ateia",    "Aurelia",  "Camilia",   "Claudia",  "Duccia",   "Epidia",    "Equitia",
                 "Fabia",      "Galeria",  "Helvetia", "Iunia",     "Iusta",    "Iuventia", "Lafrenia",  "Livia",
                 "Longinia",   "Maelia",   "Maxima",   "Nigilia",   "Nipia",    "Norbana",  "Novia",     "Orania",
                 "Otacilia",   "Petronia", "Pinaria",  "Piscia",    "Pisentia", "Placidia", "Quintia",   "Quirinia",
@@ -92,6 +92,15 @@ constexpr helpers::EnumArray<std::array<const char*, 55>, Nation> ship_names = {
     "Susa",
     "Rayy",
     "Pa-Rasit",
-    "Spi-Keone"}}};
+    "Spi-Keone"},
+   {},
+   {},
+   {"Antia",      "Ateia",    "Aurelia",  "Camilia",   "Claudia",  "Duccia",   "Epidia",    "Equitia",
+                "Fabia",      "Galeria",  "Helvetia", "Iunia",     "Iusta",    "Iuventia", "Lafrenia",  "Livia",
+                "Longinia",   "Maelia",   "Maxima",   "Nigilia",   "Nipia",    "Norbana",  "Novia",     "Orania",
+                "Otacilia",   "Petronia", "Pinaria",  "Piscia",    "Pisentia", "Placidia", "Quintia",   "Quirinia",
+                "Rusonia",    "Rutilia",  "Sabucia",  "Sallustia", "Salonia",  "Salvia",   "Scribonia", "Secundia",
+                "Secundinia", "Tadia",    "Talmudia", "Tanicia",   "Tertinia", "Tita",     "Ulpia",     "Umbrenia",
+                "Valeria",    "Varia",    "Vassenia", "Vatinia",   "Vedia",    "Velia",    "Verania"}}};
 
 //{"FloSoftius", "Demophobius", "Olivianus", "Spikeonius", "Nastius"};

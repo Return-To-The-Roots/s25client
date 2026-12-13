@@ -108,6 +108,8 @@ public:
     ITexture* GetTextureN(const ResourceId& file, unsigned nr);
     glArchivItem_Bitmap* GetImage(const ResourceId& file, const std::string& name);
     glArchivItem_Bitmap_Player* GetPlayerImage(const ResourceId& file, unsigned nr);
+    /// Nation-specific working figure art; original resources remain unchanged for other nations.
+    glArchivItem_Bitmap_Player* GetWorkImage(Nation nation, const ResourceId& file, unsigned nr);
     glFont* GetFont(FontSize);
     libsiedler2::ArchivItem_Palette* GetPaletteN(const ResourceId& file, unsigned nr = 0);
     SoundEffectItem* GetSoundN(const ResourceId& file, unsigned nr);
@@ -190,18 +192,18 @@ public:
     /// Grainfield: Type, Size
     helpers::MultiArray<glSmartBitmap, 2, 4> grainfield_cache;
     /// Carrier w/ ware: NormalOrFat, Ware, Direction
-    std::array<helpers::MultiEnumArray<AnimationSprites, GoodType, Direction>, 2> carrier_cache;
-    glSmartBitmap& getCarrierSprite(GoodType ware, bool fat, Direction dir, unsigned aniFrame)
+    std::array<std::array<helpers::MultiEnumArray<AnimationSprites, GoodType, Direction>, 2>, 2> carrier_cache;
+    glSmartBitmap& getCarrierSprite(Nation nation, GoodType ware, bool fat, Direction dir, unsigned aniFrame)
     {
-        return carrier_cache[fat][ware][dir][aniFrame];
+        return carrier_cache[FigureCacheIndex(nation)][fat][ware][dir][aniFrame];
     }
     /// Boundary stones: Nation
     helpers::EnumArray<glSmartBitmap, Nation> boundary_stone_cache;
     /// BoatCarrier: Direction, AnimationFrame
-    std::array<AnimationSprites, 6> boat_cache;
-    glSmartBitmap& getBoatCarrierSprite(Direction dir, unsigned aniFrame)
+    std::array<std::array<AnimationSprites, 6>, 2> boat_cache;
+    glSmartBitmap& getBoatCarrierSprite(Nation nation, Direction dir, unsigned aniFrame)
     {
-        return boat_cache[rttr::enum_cast(dir)][aniFrame];
+        return boat_cache[FigureCacheIndex(nation)][rttr::enum_cast(dir)][aniFrame];
     }
     /// Donkey: Direction, AnimationFrame
     std::array<AnimationSprites, 6> donkey_cache;

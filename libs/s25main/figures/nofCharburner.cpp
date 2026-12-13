@@ -52,10 +52,10 @@ void nofCharburner::DrawWorking(DrawPoint drawPt)
         else
             draw_id = 9 + 12 + (now_id - 36);
 
-        LOADER.GetPlayerImage("charburner_bobs", draw_id)
+        LOADER.GetWorkImage(world->GetPlayer(player).nation, "charburner_bobs", draw_id)
           ->DrawFull(drawPt, COLOR_WHITE, world->GetPlayer(player).color);
     } else
-        LOADER.GetPlayerImage("charburner_bobs", 1 + GAMECLIENT.Interpolate(18, current_ev) % 6)
+        LOADER.GetWorkImage(world->GetPlayer(player).nation, "charburner_bobs", 1 + GAMECLIENT.Interpolate(18, current_ev) % 6)
           ->DrawFull(drawPt, COLOR_WHITE, world->GetPlayer(player).color);
 }
 

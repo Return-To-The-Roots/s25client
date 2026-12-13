@@ -8,6 +8,9 @@
 #include "gameData/BuildingProperties.h"
 #include "gameData/JobConsts.h"
 #include "gameData/ToolConsts.h"
+#include "gameData/MilitaryConsts.h"
+#include "gameData/DoorConsts.h"
+#include "gameData/ShieldConsts.h"
 #include <boost/preprocessor/seq/for_each.hpp>
 #include <boost/preprocessor/stringize.hpp>
 #include <boost/preprocessor/variadic/to_seq.hpp>

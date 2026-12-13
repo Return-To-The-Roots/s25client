@@ -55,7 +55,7 @@ void nobHarborBuilding::ExplorationExpeditionInfo::Serialize(SerializedGameData&
 nobHarborBuilding::nobHarborBuilding(const MapPoint pos, const unsigned char player, const Nation nation)
     : nobBaseWarehouse(BuildingType::HarborBuilding, pos, player, nation), orderware_ev(nullptr)
 {
-    // ins Militärquadrat einfügen
+    // ins MilitĂ¤rquadrat einfĂĽgen
     world->GetMilitarySquares().Add(this);
     world->RecalcTerritory(*this, TerritoryChangeReason::Build);
 
@@ -89,7 +89,7 @@ void nobHarborBuilding::DestroyBuilding()
         owner.DecreaseInventoryWare(GoodType::Boards, expedition.boards);
         owner.DecreaseInventoryWare(GoodType::Stones, expedition.stones);
 
-        // Und Bauarbeiter (später) rausschicken
+        // Und Bauarbeiter (spĂ¤ter) rausschicken
         if(expedition.builder)
             inventory.Add(Job::Builder);
         else
@@ -104,7 +104,7 @@ void nobHarborBuilding::DestroyBuilding()
     }
     // cancel all jobs wanted for this building
     owner.JobNotWanted(this, true);
-    // Waiting Wares löschen
+    // Waiting Wares lĂ¶schen
     for(auto& wares_for_ship : wares_for_ships)
     {
         wares_for_ship->WareLost(player);
@@ -168,7 +168,7 @@ void nobHarborBuilding::Serialize(SerializedGameData& sgd) const
 nobHarborBuilding::nobHarborBuilding(SerializedGameData& sgd, const unsigned obj_id)
     : nobBaseWarehouse(sgd, obj_id), expedition(sgd), exploration_expedition(sgd), orderware_ev(sgd.PopEvent())
 {
-    // ins Militärquadrat einfügen
+    // ins MilitĂ¤rquadrat einfĂĽgen
     world->GetMilitarySquares().Add(this);
 
     helpers::popContainer(sgd, seaIds);
@@ -194,27 +194,37 @@ nobHarborBuilding::nobHarborBuilding(SerializedGameData& sgd, const unsigned obj
 
 // Relative Position des Bauarbeiters
 constexpr helpers::EnumArray<Position, Nation> BUILDER_POS = {
-  {Position(-20, 18), Position(-28, 17), Position(-20, 15), Position(-38, 17), Position(-38, 17)}};
-/// Relative Position der Brettertürme
+  {Position(-20, 18), Position(-28, 17), Position(-20, 15), Position(-38, 17), Position(-38, 17), {},
+   {},
+   Position(-20, 15)}};
+/// Relative Position der BrettertĂĽrme
 constexpr helpers::EnumArray<Position, Nation> BOARDS_POS = {
-  {Position(-75, -5), Position(-60, -5), Position(-55, -5), Position(-65, -5), Position(-65, -5)}};
-/// Relative Position der Steintürme
+  {Position(-75, -5), Position(-60, -5), Position(-55, -5), Position(-65, -5), Position(-65, -5), {},
+   {},
+   Position(-55, -5)}};
+/// Relative Position der SteintĂĽrme
 constexpr helpers::EnumArray<Position, Nation> STONES_POS = {
-  {Position(-65, 10), Position(-52, 10), Position(-42, 10), Position(-52, 10), Position(-52, 10)}};
+  {Position(-65, 10), Position(-52, 10), Position(-42, 10), Position(-52, 10), Position(-52, 10), {},
+   {},
+   Position(-42, 10)}};
 /// Relative Postion der inneren Hafenfeuer
 constexpr helpers::EnumArray<Position, Nation> FIRE_POS = {
-  {Position(36, -51), Position(0, 0), Position(0, 0), Position(5, -80), Position(0, 0)}};
-/// Relative Postion der äußeren Hafenfeuer
+  {Position(36, -51), Position(0, 0), Position(0, 0), Position(5, -80), Position(0, 0), {},
+   {},
+   Position(0, 0)}};
+/// Relative Postion der Ă¤uĂźeren Hafenfeuer
 constexpr helpers::EnumArray<Position, Nation> EXTRAFIRE_POS = {
-  {Position(0, 0), Position(0, 0), Position(8, -115), Position(0, 0), Position(0, 0)}};
+  {Position(0, 0), Position(0, 0), Position(8, -115), Position(0, 0), Position(0, 0), {},
+   {},
+   Position(8, -115)}};
 
 void nobHarborBuilding::Draw(DrawPoint drawPt)
 {
-    // Gebäude an sich zeichnen
+    // GebĂ¤ude an sich zeichnen
     DrawBaseBuilding(drawPt);
 
-    // Hafenfeuer zeichnen // TODO auch für nicht-römer machen
-    if(nation == Nation::Romans || nation == Nation::Japanese || nation == Nation::Babylonians)
+    // Hafenfeuer zeichnen // TODO auch fĂĽr nicht-rĂ¶mer machen
+    if(IsBroodNation(nation) || nation == Nation::Romans || nation == Nation::Japanese || nation == Nation::Babylonians)
     {
         LOADER.GetNationImage(nation, 500 + 5 * GAMECLIENT.GetGlobalAnimation(8, 2, 1, GetObjId() + GetX() + GetY()))
           ->DrawFull(drawPt + FIRE_POS[nation]);
@@ -224,17 +234,19 @@ void nobHarborBuilding::Draw(DrawPoint drawPt)
           ->DrawFull(drawPt + FIRE_POS[nation]);
     }
 
+    // Brood has one attached bioluminescent beacon in its nation animation.
+    // The separate elevated flame belongs only to the Roman lighthouse.
     if(nation == Nation::Romans)
     {
-        // Zusätzliches Feuer
+        // ZusĂ¤tzliches Feuer
         LOADER.GetMapTexture(740 + GAMECLIENT.GetGlobalAnimation(8, 5, 2, GetObjId() + GetX() + GetY()))
           ->DrawFull(drawPt + EXTRAFIRE_POS[nation]);
     }
 
-    // Läuft gerade eine Expedition?
+    // LĂ¤uft gerade eine Expedition?
     if(expedition.active)
     {
-        // Waren für die Expedition zeichnen
+        // Waren fĂĽr die Expedition zeichnen
 
         // Bretter
         DrawPoint boardsPos = drawPt + BOARDS_POS[nation];
@@ -276,7 +288,7 @@ void nobHarborBuilding::HandleEvent(const unsigned id)
         case 10:
             // Waren-Bestell-Event
             this->orderware_ev = nullptr;
-            // Mal wieder schauen, ob es Waren für unsere Expedition gibt
+            // Mal wieder schauen, ob es Waren fĂĽr unsere Expedition gibt
             OrderExpeditionWares();
             break;
         default: HandleBaseEvent(id); break;
@@ -339,7 +351,7 @@ void nobHarborBuilding::StartExpedition()
     // Ggf. Waren bestellen, die noch fehlen
     OrderExpeditionWares();
 
-    // Ggf. ist jetzt alles benötigte schon da
+    // Ggf. ist jetzt alles benĂ¶tigte schon da
     // Dann Schiff rufen
     CheckExpeditionReady();
 }
@@ -352,14 +364,14 @@ void nobHarborBuilding::StopExpedition()
     // Dann diese stoppen
     expedition.active = false;
 
-    // Waren zurücktransferieren
+    // Waren zurĂĽcktransferieren
     inventory.Add(GoodType::Boards, expedition.boards);
     inventory.Add(GoodType::Stones, expedition.stones);
 
     if(expedition.builder)
     {
         inventory.Add(Job::Builder);
-        // Evtl. Abnehmer für die Figur wieder finden
+        // Evtl. Abnehmer fĂĽr die Figur wieder finden
         world->GetPlayer(player).FindWarehouseForAllJobs(Job::Builder);
     } else // todo falls noch nicht da - unterscheiden ob unterwegs oder nur bestellt - falls bestellt stornieren sonst
            // informieren damit kein ersatz geschickt wird falls was nicht klappt aufm weg
@@ -423,17 +435,17 @@ void nobHarborBuilding::StopExplorationExpedition()
     {
         world->GetPlayer(player).OneJobNotWanted(Job::Scout, this);
     }
-    // Erkunder zurücktransferieren
+    // Erkunder zurĂĽcktransferieren
     if(exploration_expedition.scouts)
     {
         inventory.real.Add(Job::Scout, exploration_expedition.scouts);
         exploration_expedition.scouts = 0;
-        // Evtl. Abnehmer für die Figur wieder finden
+        // Evtl. Abnehmer fĂĽr die Figur wieder finden
         world->GetPlayer(player).FindWarehouseForAllJobs(Job::Scout);
     }
 }
 
-/// Bestellt die zusätzlichen erforderlichen Waren für eine Expedition
+/// Bestellt die zusĂ¤tzlichen erforderlichen Waren fĂĽr eine Expedition
 void nobHarborBuilding::OrderExpeditionWares()
 {
     RTTR_Assert(!IsBeingDestroyedNow()); // Wares should already be canceled!
@@ -453,7 +465,7 @@ void nobHarborBuilding::OrderExpeditionWares()
             ++stones;
     }
 
-    // Prüfen, ob jeweils noch weitere Waren bestellt werden müssen
+    // PrĂĽfen, ob jeweils noch weitere Waren bestellt werden mĂĽssen
     unsigned todo_boards = 0;
     if(boards + expedition.boards < BUILDING_COSTS[BuildingType::HarborBuilding].boards)
     {
@@ -486,7 +498,7 @@ void nobHarborBuilding::OrderExpeditionWares()
         } while(ware && todo_stones);
     }
 
-    // Wenn immer noch nicht alles da ist, später noch einmal bestellen
+    // Wenn immer noch nicht alles da ist, spĂ¤ter noch einmal bestellen
     if(!orderware_ev)
         orderware_ev = GetEvMgr().AddEvent(this, 210, 10);
 }
@@ -495,7 +507,7 @@ void nobHarborBuilding::OrderExpeditionWares()
 void nobHarborBuilding::WareLost(Ware& ware)
 {
     RTTR_Assert(!IsBeingDestroyedNow());
-    // ggf. neue Waren für Expedition bestellen
+    // ggf. neue Waren fĂĽr Expedition bestellen
     if(expedition.active && (ware.type == GoodType::Boards || ware.type == GoodType::Stones))
         OrderExpeditionWares();
     nobBaseWarehouse::WareLost(ware);
@@ -531,7 +543,7 @@ void nobHarborBuilding::ShipArrived(noShip& ship)
        && expedition.boards == BUILDING_COSTS[BuildingType::HarborBuilding].boards
        && expedition.stones == BUILDING_COSTS[BuildingType::HarborBuilding].stones)
     {
-        // Aufräumen am Hafen
+        // AufrĂ¤umen am Hafen
         expedition.active = false;
         // Expedition starten
         ship.StartExpedition(GetHarborPosID());
@@ -540,7 +552,7 @@ void nobHarborBuilding::ShipArrived(noShip& ship)
     // Exploration-Expedition ready?
     if(IsExplorationExpeditionReady())
     {
-        // Aufräumen am Hafen
+        // AufrĂ¤umen am Hafen
         exploration_expedition.active = false;
         // Expedition starten
         ship.StartExplorationExpedition(GetHarborPosID());
@@ -551,7 +563,7 @@ void nobHarborBuilding::ShipArrived(noShip& ship)
     // Gibt es Waren oder Figuren, die ein Schiff von hier aus nutzen wollen?
     if(!wares_for_ships.empty() || !figures_for_ships.empty())
     {
-        // Das Ziel wird nach der ersten Figur bzw. ersten Ware gewählt
+        // Das Ziel wird nach der ersten Figur bzw. ersten Ware gewĂ¤hlt
         // actually since the wares might not yet have informed the harbor that their target harbor was destroyed we
         // pick the first figure/ware with a valid target instead
         MapPoint dest;
@@ -583,7 +595,7 @@ void nobHarborBuilding::ShipArrived(noShip& ship)
         {
             std::list<std::unique_ptr<noFigure>> figures;
 
-            // Figuren auswählen, die zu diesem Ziel wollen
+            // Figuren auswĂ¤hlen, die zu diesem Ziel wollen
             for(auto it = figures_for_ships.begin(); it != figures_for_ships.end() && figures.size() < SHIP_CAPACITY;)
             {
                 if(it->dest == dest)
@@ -596,7 +608,7 @@ void nobHarborBuilding::ShipArrived(noShip& ship)
                     ++it;
             }
 
-            // Und noch die Waren auswählen
+            // Und noch die Waren auswĂ¤hlen
             std::list<std::unique_ptr<Ware>> wares;
             for(auto it = wares_for_ships.begin();
                 it != wares_for_ships.end() && figures.size() + wares.size() < SHIP_CAPACITY;)
@@ -694,7 +706,7 @@ void nobHarborBuilding::AddWare(std::unique_ptr<Ware> ware)
 /// Eine Figur geht ins Lagerhaus
 void nobHarborBuilding::AddFigure(std::unique_ptr<noFigure> figure, const bool increase_visual_counts)
 {
-    // Brauchen wir einen Bauarbeiter für die Expedition?
+    // Brauchen wir einen Bauarbeiter fĂĽr die Expedition?
     if(figure->GetJobType() == Job::Builder && expedition.active && !expedition.builder)
     {
         // Make sure the figure came from outside and was not already here waiting for a ship
@@ -703,10 +715,10 @@ void nobHarborBuilding::AddFigure(std::unique_ptr<noFigure> figure, const bool i
         GetEvMgr().AddToKillList(std::move(figure));
 
         expedition.builder = true;
-        // Ggf. ist jetzt alles benötigte da
+        // Ggf. ist jetzt alles benĂ¶tigte da
         CheckExpeditionReady();
     }
-    // Brauchen wir einen Spähter für die Expedition?
+    // Brauchen wir einen SpĂ¤hter fĂĽr die Expedition?
     else if(figure->GetJobType() == Job::Scout && exploration_expedition.active && !IsExplorationExpeditionReady())
     {
         // Make sure the figure came from outside and was not already here waiting for a ship
@@ -716,14 +728,14 @@ void nobHarborBuilding::AddFigure(std::unique_ptr<noFigure> figure, const bool i
 
         ++exploration_expedition.scouts;
         inventory.visual.Add(Job::Scout);
-        // Ggf. ist jetzt alles benötigte da
+        // Ggf. ist jetzt alles benĂ¶tigte da
         CheckExplorationExpeditionReady();
     } else
         // ansonsten weiterdelegieren
         nobBaseWarehouse::AddFigure(std::move(figure), increase_visual_counts);
 }
 
-/// Gibt zurück, ob Expedition vollständig ist
+/// Gibt zurĂĽck, ob Expedition vollstĂ¤ndig ist
 bool nobHarborBuilding::IsExpeditionReady() const
 {
     if(!expedition.active)
@@ -739,7 +751,7 @@ bool nobHarborBuilding::IsExpeditionReady() const
     return true;
 }
 
-/// Gibt zurück, ob Expedition vollständig ist
+/// Gibt zurĂĽck, ob Expedition vollstĂ¤ndig ist
 bool nobHarborBuilding::IsExplorationExpeditionReady() const
 {
     if(!exploration_expedition.active)
@@ -751,7 +763,7 @@ bool nobHarborBuilding::IsExplorationExpeditionReady() const
     return true;
 }
 
-/// Prüft, ob eine Expedition von den Waren her vollständig ist und ruft ggf. das Schiff
+/// PrĂĽft, ob eine Expedition von den Waren her vollstĂ¤ndig ist und ruft ggf. das Schiff
 void nobHarborBuilding::CheckExpeditionReady()
 {
     // Alles da?
@@ -760,7 +772,7 @@ void nobHarborBuilding::CheckExpeditionReady()
         OrderShip();
 }
 
-/// Prüft, ob eine Expedition von den Spähern her vollständig ist und ruft ggf. das Schiff
+/// PrĂĽft, ob eine Expedition von den SpĂ¤hern her vollstĂ¤ndig ist und ruft ggf. das Schiff
 void nobHarborBuilding::CheckExplorationExpeditionReady()
 {
     // Alles da?
@@ -776,14 +788,14 @@ void nobHarborBuilding::ShipLost(noShip* /*ship*/)
     OrderShip();
 }
 
-/// Gibt die Hafenplatz-ID zurück, auf der der Hafen steht
+/// Gibt die Hafenplatz-ID zurĂĽck, auf der der Hafen steht
 HarborId nobHarborBuilding::GetHarborPosID() const
 {
     return world->GetHarborPointID(pos);
 }
 
-/// Abfangen, wenn ein Mann nicht mehr kommen kann --> könnte ein Bauarbeiter sein und
-/// wenn wir einen benötigen, müssen wir einen neuen bestellen
+/// Abfangen, wenn ein Mann nicht mehr kommen kann --> kĂ¶nnte ein Bauarbeiter sein und
+/// wenn wir einen benĂ¶tigen, mĂĽssen wir einen neuen bestellen
 void nobHarborBuilding::RemoveDependentFigure(noFigure& figure)
 {
     nobBaseWarehouse::RemoveDependentFigure(figure);
@@ -799,7 +811,7 @@ void nobHarborBuilding::RemoveDependentFigure(noFigure& figure)
                 return;
         }
 
-        // Keinen gefunden, also müssen wir noch einen bestellen
+        // Keinen gefunden, also mĂĽssen wir noch einen bestellen
         world->GetPlayer(player).AddJobWanted(Job::Builder, this);
     }
 
@@ -813,13 +825,13 @@ void nobHarborBuilding::RemoveDependentFigure(noFigure& figure)
                 ++scouts_coming;
         }
 
-        // Wenn nicht genug Erkunder mehr kommen, müssen wir einen neuen bestellen
+        // Wenn nicht genug Erkunder mehr kommen, mĂĽssen wir einen neuen bestellen
         if(exploration_expedition.scouts + scouts_coming < world->GetGGS().GetNumScoutsExpedition())
             world->GetPlayer(player).AddJobWanted(Job::Scout, this);
     }
 }
 
-/// Gibt eine Liste mit möglichen Verbindungen zurück
+/// Gibt eine Liste mit mĂ¶glichen Verbindungen zurĂĽck
 std::vector<nobHarborBuilding::ShipConnection> nobHarborBuilding::GetShipConnections() const
 {
     std::vector<ShipConnection> connections;
@@ -863,7 +875,7 @@ std::vector<nobHarborBuilding::ShipConnection> nobHarborBuilding::GetShipConnect
     return connections;
 }
 
-/// Fügt einen Mensch hinzu, der mit dem Schiff irgendwo hin fahren will
+/// FĂĽgt einen Mensch hinzu, der mit dem Schiff irgendwo hin fahren will
 void nobHarborBuilding::AddFigureForShip(std::unique_ptr<noFigure> fig, MapPoint dest)
 {
     RTTR_Assert(!world->HasFigureAt(fig->GetPos(), *fig)); // Figure is in the harbor, so it cannot be outside
@@ -872,10 +884,10 @@ void nobHarborBuilding::AddFigureForShip(std::unique_ptr<noFigure> fig, MapPoint
     OrderShip();
 }
 
-/// Fügt eine Ware hinzu, die mit dem Schiff verschickt werden soll
+/// FĂĽgt eine Ware hinzu, die mit dem Schiff verschickt werden soll
 void nobHarborBuilding::AddWareForShip(std::unique_ptr<Ware> ware)
 {
-    // Anzahl visuell erhöhen
+    // Anzahl visuell erhĂ¶hen
     inventory.visual.Add(ConvertShields(ware->type));
     ware->WaitForShip(this);
     wares_for_ships.emplace_back(std::move(ware));
@@ -884,7 +896,7 @@ void nobHarborBuilding::AddWareForShip(std::unique_ptr<Ware> ware)
     ware = nullptr;
 }
 
-/// Gibt Anzahl der Schiffe zurück, die noch für ausstehende Aufgaben benötigt werden
+/// Gibt Anzahl der Schiffe zurĂĽck, die noch fĂĽr ausstehende Aufgaben benĂ¶tigt werden
 unsigned nobHarborBuilding::GetNumNeededShips() const
 {
     unsigned count = 0;
@@ -898,7 +910,7 @@ unsigned nobHarborBuilding::GetNumNeededShips() const
     // Evtl. Waren und Figuren -> noch ein Schiff pro Ziel
     if(!figures_for_ships.empty() || !wares_for_ships.empty())
     {
-        // Die verschiedenen Zielhäfen -> Für jeden Hafen ein Schiff ordern
+        // Die verschiedenen ZielhĂ¤fen -> FĂĽr jeden Hafen ein Schiff ordern
         std::vector<MapPoint> destinations;
 
         for(const auto& figures_for_ship : figures_for_ships)
@@ -919,10 +931,10 @@ unsigned nobHarborBuilding::GetNumNeededShips() const
             }
         }
     }
-    // Evtl. Angreifer, die noch verschifft werden müssen
+    // Evtl. Angreifer, die noch verschifft werden mĂĽssen
     if(!soldiers_for_ships.empty())
     {
-        // Die verschiedenen Zielhäfen -> Für jeden Hafen ein Schiff ordern
+        // Die verschiedenen ZielhĂ¤fen -> FĂĽr jeden Hafen ein Schiff ordern
         std::vector<MapPoint> different_dests;
         for(const auto& soldiers_for_ship : soldiers_for_ships)
         {
@@ -937,7 +949,7 @@ unsigned nobHarborBuilding::GetNumNeededShips() const
     return count;
 }
 
-/// Gibt die Wichtigkeit an, dass ein Schiff kommen muss (0 -> keine Bedürftigkeit)
+/// Gibt die Wichtigkeit an, dass ein Schiff kommen muss (0 -> keine BedĂĽrftigkeit)
 int nobHarborBuilding::GetNeedForShip(unsigned ships_coming) const
 {
     int points = 0;
@@ -983,13 +995,13 @@ void nobHarborBuilding::OrderShip()
 }
 
 /// Abgeleitete kann eine gerade erzeugte Ware ggf. sofort verwenden
-/// (muss in dem Fall true zurückgeben)
+/// (muss in dem Fall true zurĂĽckgeben)
 bool nobHarborBuilding::UseWareAtOnce(std::unique_ptr<Ware>& ware, noBaseBuilding& goal)
 {
     // If the ware is coming to us, there is nothing to do
     if(&goal == this)
         return false;
-    // Evtl. muss die Ware gleich das Schiff nehmen -> dann zum Schiffsreservoir hinzufügen
+    // Evtl. muss die Ware gleich das Schiff nehmen -> dann zum Schiffsreservoir hinzufĂĽgen
     // Assert: This is a ware that got ordered. There MUST be a path to the goal
     //         Otherwise the ware will notify the goal which will order a new ware resulting in an infinite loop
     RTTR_Assert(world->GetRoadPathFinder().PathExists(*this, goal, true));
@@ -997,14 +1009,14 @@ bool nobHarborBuilding::UseWareAtOnce(std::unique_ptr<Ware>& ware, noBaseBuildin
     RTTR_Assert(ware->GetNextDir() != RoadPathDirection::None);
     if(ware->GetNextDir() == RoadPathDirection::Ship)
     {
-        // Dann fügen wir die mal bei uns hinzu
+        // Dann fĂĽgen wir die mal bei uns hinzu
         AddWareForShip(std::move(ware));
         return true;
     } else
         return false;
 }
 
-/// Dasselbe für Menschen
+/// Dasselbe fĂĽr Menschen
 bool nobHarborBuilding::UseFigureAtOnce(std::unique_ptr<noFigure>& fig, noRoadNode& goal)
 {
     // If the figure needs to take a ship, add it to the ships inventory
@@ -1019,7 +1031,7 @@ bool nobHarborBuilding::UseFigureAtOnce(std::unique_ptr<noFigure>& fig, noRoadNo
         // Reduce figure count because figures don't go through the house leaving process
         // And therefore the visual count reducement
         RemoveFromVisualInventory(*fig);
-        // Dann fügen wir die mal bei uns hinzu
+        // Dann fĂĽgen wir die mal bei uns hinzu
         AddFigureForShip(std::move(fig), next_harbor);
         return true;
     }
@@ -1027,11 +1039,11 @@ bool nobHarborBuilding::UseFigureAtOnce(std::unique_ptr<noFigure>& fig, noRoadNo
     return false;
 }
 
-/// Erhält die Waren von einem Schiff und nimmt diese in den Warenbestand auf
+/// ErhĂ¤lt die Waren von einem Schiff und nimmt diese in den Warenbestand auf
 void nobHarborBuilding::ReceiveGoodsFromShip(std::list<std::unique_ptr<noFigure>>& figures,
                                              std::list<std::unique_ptr<Ware>>& wares)
 {
-    // Menschen zur Ausgehliste hinzufügen
+    // Menschen zur Ausgehliste hinzufĂĽgen
     for(auto& figure : figures)
     {
         figure->ArrivedByShip(pos);
@@ -1069,7 +1081,7 @@ void nobHarborBuilding::ReceiveGoodsFromShip(std::list<std::unique_ptr<noFigure>
     }
     figures.clear();
 
-    // Waren zur Warteliste hinzufügen
+    // Waren zur Warteliste hinzufĂĽgen
     for(auto& ware : wares)
     {
         ware->ShipJorneyEnded(this);
@@ -1093,10 +1105,10 @@ nofAggressiveDefender* nobHarborBuilding::SendAggressiveDefender(nofAttacker& at
     return nobBaseWarehouse::SendAggressiveDefender(attacker);
 }
 
-/// Storniert die Bestellung für eine bestimmte Ware, die mit einem Schiff transportiert werden soll
+/// Storniert die Bestellung fĂĽr eine bestimmte Ware, die mit einem Schiff transportiert werden soll
 std::unique_ptr<Ware> nobHarborBuilding::CancelWareForShip(Ware* ware)
 {
-    // Ware zur Inventur hinzufügen
+    // Ware zur Inventur hinzufĂĽgen
     inventory.real.Add(ConvertShields(ware->type));
     return helpers::extractPtr(wares_for_ships, ware);
 }
@@ -1110,7 +1122,7 @@ void nobHarborBuilding::CancelFigure(noFigure* figure)
     // Figur ggf. aus der List entfernen
     if(it != figures_for_ships.end())
     {
-        // Dann zu unserem Inventar hinzufügen
+        // Dann zu unserem Inventar hinzufĂĽgen
         AddFigure(std::move(it->fig), false);
         figures_for_ships.erase(it);
     }
@@ -1119,12 +1131,12 @@ void nobHarborBuilding::CancelFigure(noFigure* figure)
         nobBaseWarehouse::CancelFigure(figure);
 }
 
-/// Gibt verfügbare Angreifer zurück
+/// Gibt verfĂĽgbare Angreifer zurĂĽck
 std::vector<nobHarborBuilding::SeaAttackerBuilding> nobHarborBuilding::GetAttackerBuildingsForSeaIdAttack()
 {
     std::vector<nobHarborBuilding::SeaAttackerBuilding> buildings;
     sortedMilitaryBlds all_buildings = world->LookForMilitaryBuildings(pos, 3);
-    // Und zählen
+    // Und zĂ¤hlen
     for(nobBaseMilitary* all_building : all_buildings)
     {
         if(all_building->GetGOT() != GO_Type::NobMilitary)
@@ -1134,16 +1146,16 @@ std::vector<nobHarborBuilding::SeaAttackerBuilding> nobHarborBuilding::GetAttack
         if(all_building->GetPlayer() != player
            || world->CalcDistance(all_building->GetPos(), pos) > BASE_ATTACKING_DISTANCE)
             continue;
-        // Gebäude suchen, vielleicht schon vorhanden? Dann können wir uns den pathfinding Aufwand sparen!
+        // GebĂ¤ude suchen, vielleicht schon vorhanden? Dann kĂ¶nnen wir uns den pathfinding Aufwand sparen!
         if(helpers::contains(buildings, static_cast<nobMilitary*>(all_building)))
         {
-            // Dann zum nächsten test
+            // Dann zum nĂ¤chsten test
             continue;
         }
-        // Weg vom Hafen zum Militärgebäude berechnen
+        // Weg vom Hafen zum MilitĂ¤rgebĂ¤ude berechnen
         if(!world->FindHumanPath(all_building->GetPos(), pos, MAX_ATTACKING_RUN_DISTANCE))
             continue;
-        // neues Gebäude mit weg und allem -> in die Liste!
+        // neues GebĂ¤ude mit weg und allem -> in die Liste!
         SeaAttackerBuilding sab = {static_cast<nobMilitary*>(all_building), this, 0};
         buildings.push_back(sab);
     }
@@ -1155,7 +1167,7 @@ nobHarborBuilding::GetAttackerBuildingsForSeaAttack(const std::vector<HarborId>&
 {
     std::vector<nobHarborBuilding::SeaAttackerBuilding> buildings;
     sortedMilitaryBlds all_buildings = world->LookForMilitaryBuildings(pos, 3);
-    // Und zählen
+    // Und zĂ¤hlen
     for(nobBaseMilitary* all_building : all_buildings)
     {
         if(all_building->GetGOT() != GO_Type::NobMilitary)
@@ -1166,23 +1178,23 @@ nobHarborBuilding::GetAttackerBuildingsForSeaAttack(const std::vector<HarborId>&
            || world->CalcDistance(all_building->GetPos(), pos) > BASE_ATTACKING_DISTANCE)
             continue;
 
-        // Weg vom Hafen zum Militärgebäude berechnen
+        // Weg vom Hafen zum MilitĂ¤rgebĂ¤ude berechnen
         if(!world->FindHumanPath(all_building->GetPos(), pos, MAX_ATTACKING_RUN_DISTANCE))
             continue;
 
-        // Entfernung zwischen Hafen und möglichen Zielhafenpunkt ausrechnen
+        // Entfernung zwischen Hafen und mĂ¶glichen Zielhafenpunkt ausrechnen
         auto min_distance = std::numeric_limits<unsigned>::max();
         for(HarborId defender_harbor : defender_harbors)
         {
             min_distance = std::min(min_distance, world->GetMinHarborDistance(GetHarborPosID(), defender_harbor));
         }
 
-        // Gebäude suchen, vielleicht schon vorhanden?
+        // GebĂ¤ude suchen, vielleicht schon vorhanden?
         auto it2 = helpers::find(buildings, static_cast<nobMilitary*>(all_building));
         // Noch nicht vorhanden?
         if(it2 == buildings.end())
         {
-            // Dann neu hinzufügen
+            // Dann neu hinzufĂĽgen
             SeaAttackerBuilding sab = {static_cast<nobMilitary*>(all_building), this, min_distance};
             buildings.push_back(sab);
         }
@@ -1197,7 +1209,7 @@ nobHarborBuilding::GetAttackerBuildingsForSeaAttack(const std::vector<HarborId>&
     return buildings;
 }
 
-/// Fügt einen Schiffs-Angreifer zum Hafen hinzu
+/// FĂĽgt einen Schiffs-Angreifer zum Hafen hinzu
 void nobHarborBuilding::AddSeaAttacker(std::unique_ptr<nofAttacker> attacker)
 {
     unsigned best_distance = 0xffffffff;
@@ -1253,7 +1265,7 @@ void nobHarborBuilding::CancelSeaAttacker(nofAttacker* attacker)
 
 unsigned nobHarborBuilding::CalcDistributionPoints(const GoodType type) const
 {
-    // Ist überhaupt eine Expedition im Gang und ein entsprechender Warentyp
+    // Ist ĂĽberhaupt eine Expedition im Gang und ein entsprechender Warentyp
     if(!expedition.active || (type != GoodType::Boards && type != GoodType::Stones))
         return 0;
 
@@ -1267,7 +1279,7 @@ unsigned nobHarborBuilding::CalcDistributionPoints(const GoodType type) const
             ++ordered_stones;
     }
 
-    // 10000 als Basis wählen, damit man auch noch was abziehen kann
+    // 10000 als Basis wĂ¤hlen, damit man auch noch was abziehen kann
     unsigned short points = 10000;
 
     // Ermitteln, ob wir noch Bretter oder Steine brauchen
@@ -1301,12 +1313,12 @@ void nobHarborBuilding::WareDontWantToTravelByShip(Ware* ware)
     AddLeavingEvent();
 }
 
-/// Stellt Verteidiger zur Verfügung
+/// Stellt Verteidiger zur VerfĂĽgung
 std::unique_ptr<nofDefender> nobHarborBuilding::ProvideDefender(nofAttacker& attacker)
 {
-    // Versuchen, zunächst auf konventionelle Weise Angreifer zu bekoommen
+    // Versuchen, zunĂ¤chst auf konventionelle Weise Angreifer zu bekoommen
     std::unique_ptr<nofDefender> defender = nobBaseWarehouse::ProvideDefender(attacker);
-    // Wenn das nicht geklappt hat und noch Soldaten in der Warteschlange für den Seeangriff sind
+    // Wenn das nicht geklappt hat und noch Soldaten in der Warteschlange fĂĽr den Seeangriff sind
     // zweigen wir einfach diese ab
     if(!defender && !soldiers_for_ships.empty())
     {

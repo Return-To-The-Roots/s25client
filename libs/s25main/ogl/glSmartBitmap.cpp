@@ -83,6 +83,14 @@ void glSmartBitmap::addShadow(libsiedler2::baseArchivItem_Bitmap* bmp)
     calcDimensions();
 }
 
+void glSmartBitmap::addShadow(std::unique_ptr<libsiedler2::baseArchivItem_Bitmap> bmp)
+{
+    if(!bmp)
+        return;
+    items.push_back(glBitmapItem(bmp.release(), true, true));
+    calcDimensions();
+}
+
 void glSmartBitmap::calcDimensions()
 {
     if(items.empty())

@@ -9,6 +9,8 @@
 #include "JoinPlayerInfo.h"
 #include "Loader.h"
 #include "RTTR_Assert.h"
+#include "RttrConfig.h"
+#include <boost/filesystem/operations.hpp>
 #include "WindowManager.h"
 #include "animation/BlinkButtonAnim.h"
 #include "controls/ctrlBaseColor.h"
@@ -109,18 +111,15 @@ constexpr T nextEnumValue(T value)
     return T((rttr::enum_cast(value) + 1) % helpers::NumEnumValues_v<T>);
 }
 
-std::array NATION_ORDER = {
-  Nation::Romans, Nation::Vikings, Nation::Japanese, Nation::Africans, Nation::Babylonians,
-};
-static_assert(NATION_ORDER.size() == helpers::NumEnumValues_v<Nation>);
+constexpr std::array NATION_ORDER = {
+  Nation::Romans, Nation::Vikings, Nation::Japanese, Nation::Africans, Nation::Babylonians, Nation::BroodSwarm};
+static_assert(NATION_ORDER.size() == PLAYABLE_NATIONS.size());
 
 Nation nextNation(const Nation value)
 {
-    // NOLINTNEXTLINE(readability-qualified-auto)
     auto it = helpers::find(NATION_ORDER, value);
-    RTTR_Assert(it != NATION_ORDER.end());
-    if(++it == NATION_ORDER.end())
-        it = NATION_ORDER.begin();
+    if(it == NATION_ORDER.end() || ++it == NATION_ORDER.end())
+        return NATION_ORDER.front();
     return *it;
 }
 } // namespace
@@ -296,7 +295,7 @@ dskGameLobby::dskGameLobby(ServerType serverType, std::shared_ptr<GameLobby> gam
                 auto* map = static_cast<libsiedler2::ArchivItem_Map*>(mapArchiv.get(0));
                 ctrlPreviewMinimap* preview = AddPreviewMinimap(ID_miniMap, DrawPoint(560, 40), Extent(220, 220), map);
 
-                // Titel der Karte, Y-Position relativ je nach Höhe der Minimap festlegen, daher nochmals danach
+                // Titel der Karte, Y-Position relativ je nach HĂ¶he der Minimap festlegen, daher nochmals danach
                 // verschieben, da diese Position sonst skaliert wird!
                 ctrlText* text = AddText(ID_txtMapName, DrawPoint(670, 0), _("Map: ") + GAMECLIENT.GetMapTitle(),
                                          COLOR_YELLOW, FontStyle::CENTER, NormalFont);
@@ -365,14 +364,14 @@ dskGameLobby::~dskGameLobby()
 }
 
 /**
- *  Größe ändern-Reaktionen die nicht vom Skaling-Mechanismus erfasst werden.
+ *  GrĂ¶Ăźe Ă¤ndern-Reaktionen die nicht vom Skaling-Mechanismus erfasst werden.
  */
 void dskGameLobby::Resize(const Extent& newSize)
 {
     Window::Resize(newSize);
 
-    // Text unter der PreviewMinimap verschieben, dessen Höhe von der Höhe der
-    // PreviewMinimap abhängt, welche sich gerade geändert hat.
+    // Text unter der PreviewMinimap verschieben, dessen HĂ¶he von der HĂ¶he der
+    // PreviewMinimap abhĂ¤ngt, welche sich gerade geĂ¤ndert hat.
     auto* preview = GetCtrl<ctrlPreviewMinimap>(ID_miniMap);
     auto* text = GetCtrl<ctrlText>(ID_txtMapName);
     if(preview && text)
@@ -409,7 +408,7 @@ void dskGameLobby::UpdatePlayerRow(const unsigned row)
     unsigned cy = 80 + row * 30;
     TextureColor tc = (row & 1 ? TextureColor::Grey : TextureColor::Green2);
 
-    // Alle Controls erstmal zerstören (die ganze Gruppe)
+    // Alle Controls erstmal zerstĂ¶ren (die ganze Gruppe)
     DeleteCtrl(ID_grpPlayerStart + row);
     // und neu erzeugen
     ctrlGroup* group = AddGroup(ID_grpPlayerStart + row);
@@ -513,7 +512,7 @@ void dskGameLobby::UpdatePlayerRow(const unsigned row)
             ctrlComboBox* combo = group->AddComboBox(ID_cbMove, DrawPoint(560, cy), Extent(160, 22), tc, NormalFont,
                                                      150, !gameLobby_->isHost());
 
-            // Mit den alten Namen füllen
+            // Mit den alten Namen fĂĽllen
             for(unsigned i = 0; i < gameLobby_->getNumPlayers(); ++i)
             {
                 if(!gameLobby_->getPlayer(i).originName.empty())
@@ -632,7 +631,7 @@ void dskGameLobby::Msg_Group_ButtonClick(const unsigned group_id, const unsigned
                 ChangeColor(playerId, player.color);
             }
 
-            // Start-Farbe der Minimap ändern
+            // Start-Farbe der Minimap Ă¤ndern
         }
         break;
 
@@ -897,7 +896,7 @@ void dskGameLobby::Msg_ComboSelectItem(const unsigned ctrl_id, const unsigned /*
         case ID_cbGoods:
         case ID_cbExploration:
         {
-            // GameSettings wurden verändert, resetten
+            // GameSettings wurden verĂ¤ndert, resetten
             UpdateGGS();
         }
         break;
@@ -913,7 +912,7 @@ void dskGameLobby::Msg_CheckboxChange(const unsigned ctrl_id, const bool /*check
         case ID_chkLockTeams:
         case ID_chkRandomSpawn:
         {
-            // GameSettings wurden verändert, resetten
+            // GameSettings wurden verĂ¤ndert, resetten
             UpdateGGS();
         }
         break;
@@ -954,7 +953,7 @@ void dskGameLobby::UpdateGGS()
     ggs.teamView = GetCtrl<ctrlCheck>(ID_chkSharedView)->isChecked();
     ggs.randomStartPosition = GetCtrl<ctrlCheck>(ID_chkRandomSpawn)->isChecked();
 
-    // An Server übermitteln
+    // An Server ĂĽbermitteln
     lobbyController->ChangeGlobalGameSettings(ggs);
 }
 
@@ -1015,7 +1014,7 @@ void dskGameLobby::ChangeColor(const unsigned player, const unsigned color)
 {
     GetCtrl<ctrlGroup>(ID_grpPlayerStart + player)->GetCtrl<ctrlBaseColor>(ID_btColor)->SetColor(color);
 
-    // Minimap-Startfarbe ändern
+    // Minimap-Startfarbe Ă¤ndern
     if(GetCtrl<ctrlPreviewMinimap>(ID_miniMap))
         GetCtrl<ctrlPreviewMinimap>(ID_miniMap)->SetPlayerColor(player, color);
 }
@@ -1118,7 +1117,7 @@ void dskGameLobby::CI_Error(const ClientError ce)
 }
 
 /**
- *  (Lobby-)Status: Benutzerdefinierter Fehler (kann auch Conn-Loss o.ä sein)
+ *  (Lobby-)Status: Benutzerdefinierter Fehler (kann auch Conn-Loss o.Ă¤ sein)
  */
 void dskGameLobby::LC_Status_Error(const std::string& error)
 {

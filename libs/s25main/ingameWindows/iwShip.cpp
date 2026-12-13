@@ -41,9 +41,9 @@ iwShip::iwShip(GameWorldView& gwv, GameCommandFactory& gcFactory, const noShip* 
     AddImageButton(2, DrawPoint(18, 192), Extent(30, 35), TextureColor::Grey,
                    LOADER.GetImageN("io", 225)); // Viewer: 226 - Hilfe
     AddImageButton(3, DrawPoint(51, 196), Extent(30, 26), TextureColor::Grey,
-                   LOADER.GetImageN("io", 102)); // Viewer: 103 - Schnell zurück
+                   LOADER.GetImageN("io", 102)); // Viewer: 103 - Schnell zurĂĽck
     AddImageButton(4, DrawPoint(81, 196), Extent(30, 26), TextureColor::Grey,
-                   LOADER.GetImageN("io", 103)); // Viewer: 104 - Zurück
+                   LOADER.GetImageN("io", 103)); // Viewer: 104 - ZurĂĽck
     AddImageButton(5, DrawPoint(111, 196), Extent(30, 26), TextureColor::Grey,
                    LOADER.GetImageN("io", 104)); // Viewer: 105 - Vor
     AddImageButton(6, DrawPoint(141, 196), Extent(30, 26), TextureColor::Grey,
@@ -103,7 +103,7 @@ void iwShip::DrawContent()
     NormalFont->Draw(GetDrawPos() + DrawPoint(208, 42), valByValFmt.str(), FontStyle::RIGHT | FontStyle::NO_OUTLINE,
                      COLOR_WINDOWBROWN);
     // Das Schiffs-Bild
-    LOADER.GetImageN("boot_z", 12)->DrawFull(GetDrawPos() + DrawPoint(138, 117));
+    LOADER.GetImageN((IsBroodNation(owner.nation) ? ResourceId("bro_boot") : ResourceId("boot_z")), 12)->DrawFull(GetDrawPos() + DrawPoint(138, 117));
 
     // Expeditions-Buttons malen?
     if(ship->IsWaitingForExpeditionInstructions())
@@ -144,7 +144,7 @@ void iwShip::Msg_ButtonClick(const unsigned ctrl_id)
     if(!ship)
         return;
 
-    // Expeditionskommando? (Schiff weiterfahren lassen, Kolonie gründen)
+    // Expeditionskommando? (Schiff weiterfahren lassen, Kolonie grĂĽnden)
     if(ctrl_id >= 10 && ctrl_id <= 17)
     {
         bool success = false;
@@ -168,7 +168,7 @@ void iwShip::Msg_ButtonClick(const unsigned ctrl_id)
             ship_id = 0;
         }
         break;
-        // Eins zurück
+        // Eins zurĂĽck
         case 4:
         {
             if(ship_id == 0)
@@ -262,8 +262,12 @@ void iwShip::DrawCargo()
             if(job == Job::PackDonkey)
                 LOADER.GetMapTexture(2016)->DrawFull(drawPt);
             else if(job == Job::BoatCarrier)
-                LOADER.GetBob("carrier")->Draw(rttr::enum_cast(GoodType::Boat), libsiedler2::ImgDir::SW, false, 0,
+                (IsBroodNation(owner.nation) ? LOADER.GetBob(ResourceId("bro_carrier")) : LOADER.GetBob("carrier"))->Draw(rttr::enum_cast(GoodType::Boat), libsiedler2::ImgDir::SW, false, 0,
                                                drawPt, owner.color);
+            else if(IsBroodNation(owner.nation) && job == Job::CharBurner)
+                LOADER.GetWorkImage(owner.nation, "charburner_bobs",
+                                    53 + static_cast<unsigned>(libsiedler2::ImgDir::SW) * 8)
+                  ->DrawFull(drawPt, COLOR_WHITE, owner.color);
             else if(wineaddon::isWineAddonJobType(job))
             {
                 wineaddon::BobTypes type = wineaddon::BobTypes::VINTNER_WALKING;
@@ -273,7 +277,7 @@ void iwShip::DrawCargo()
                     type = wineaddon::BobTypes::TEMPLESERVANT_WALKING;
 
                 LOADER
-                  .GetPlayerImage("wine_bobs",
+                  .GetWorkImage(owner.nation, "wine_bobs",
                                   wineaddon::bobIndex[type] + static_cast<unsigned>(libsiedler2::ImgDir::SW) * 8)
                   ->DrawFull(drawPt, COLOR_WHITE, owner.color);
             } else if(leatheraddon::isLeatherAddonJobType(job))
@@ -285,13 +289,18 @@ void iwShip::DrawCargo()
                     type = leatheraddon::BobType::LeatherworkerWalking;
 
                 LOADER
-                  .GetPlayerImage("leather_bobs",
+                  .GetWorkImage(owner.nation, "leather_bobs",
                                   leatheraddon::bobIndex[type] + static_cast<unsigned>(libsiedler2::ImgDir::SW) * 8)
+                  ->DrawFull(drawPt, COLOR_WHITE, owner.color);
+            } else if(IsBroodNation(owner.nation) && isSoldier(job))
+            {
+                LOADER.GetPlayerImage(ResourceId("bro_private"), (static_cast<unsigned>(job) - static_cast<unsigned>(Job::Private)) * 48
+                                                       + static_cast<unsigned>(libsiedler2::ImgDir::SW) * 8)
                   ->DrawFull(drawPt, COLOR_WHITE, owner.color);
             } else
             {
                 const auto& spriteData = JOB_SPRITE_CONSTS[job];
-                LOADER.GetBob("jobs")->Draw(spriteData.getBobId(owner.nation), libsiedler2::ImgDir::SW,
+                (IsBroodNation(owner.nation) ? LOADER.GetBob(ResourceId("bro_jobs")) : LOADER.GetBob("jobs"))->Draw(spriteData.getBobId(IsBroodNation(owner.nation) ? Nation::Romans : owner.nation), libsiedler2::ImgDir::SW,
                                             spriteData.isFat(), 0, drawPt, owner.color);
             }
 

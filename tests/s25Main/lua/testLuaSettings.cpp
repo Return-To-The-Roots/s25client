@@ -304,6 +304,22 @@ BOOST_AUTO_TEST_CASE(LegacyMineAddons)
     BOOST_TEST_REQUIRE(ggs.getSelection(AddonId::INEXHAUSTIBLE_MINES) == 0u);
 }
 
+BOOST_AUTO_TEST_CASE(StandaloneNationSelection)
+{
+    executeLua("player = rttr:GetPlayer(0)");
+    for(const auto nation : PLAYABLE_NATIONS)
+    {
+        executeLua("player:SetNation(" + std::to_string(static_cast<unsigned>(nation)) + ")");
+        BOOST_TEST(players[0].nation == nation);
+    }
+    executeLua("assert(NAT_BROODSWARM == 7)");
+    for(const auto id : {5u, 6u})
+    {
+        BOOST_REQUIRE_THROW(executeLua("player:SetNation(" + std::to_string(id) + ")"), LuaExecutionError);
+        BOOST_TEST(players[0].nation == Nation::BroodSwarm);
+    }
+}
+
 BOOST_AUTO_TEST_CASE(PlayerSettings)
 {
     LogAccessor logAcc;

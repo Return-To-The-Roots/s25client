@@ -41,6 +41,8 @@ private:
     unsigned short GetCarryID() const override { return 0; }
 
 public:
+    // Drawn by the building for Brood Swarm, including idle and supply-wait states.
+    void DrawMechanism(DrawPoint drawPt);
     nofCatapultMan(MapPoint pos, unsigned char player, nobUsual* workplace);
     nofCatapultMan(SerializedGameData& sgd, unsigned obj_id);
 

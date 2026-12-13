@@ -15,6 +15,8 @@
 #include "addons/Addon.h"
 #include "buildings/nobBaseWarehouse.h"
 #include "buildings/nobUsual.h"
+#include "buildings/noBuildingSite.h"
+#include "gameData/BroodBuildingPlacement.h"
 #include "factories/BuildingFactory.h"
 #include "factories/GameCommandFactory.h"
 #include "figures/nofHunter.h"
@@ -737,9 +739,9 @@ BOOST_FIXTURE_TEST_CASE(SerializeHunter, EmptyWorldFixture1P)
     const auto hunterPos2 = world.MakeMapPoint(hunterPos1 + Position(2, 0));
     {
         auto* hunterBld1 = static_cast<nobUsual*>(BuildingFactory::CreateBuilding(
-          world, BuildingType::Hunter, hunterPos1, 0, rttr::test::randomEnum<Nation>()));
+          world, BuildingType::Hunter, hunterPos1, 0, PLAYABLE_NATIONS[rttr::test::randomValue(0u, 5u)]));
         auto* hunterBld2 = static_cast<nobUsual*>(BuildingFactory::CreateBuilding(
-          world, BuildingType::Hunter, hunterPos2, 0, rttr::test::randomEnum<Nation>()));
+          world, BuildingType::Hunter, hunterPos2, 0, PLAYABLE_NATIONS[rttr::test::randomValue(0u, 5u)]));
         world.AddFigure(hunterPos1,
                         std::make_unique<nofHunter>(hunterPos1, rttr::test::randomValue(0u, 10u), hunterBld1));
         auto& hunter2 = world.AddFigure(
@@ -780,6 +782,134 @@ BOOST_AUTO_TEST_CASE(SerializeGameMessageChat)
     BOOST_TEST(newMsgChat->player == msg.player);
     BOOST_TEST(newMsgChat->destination == msg.destination);
     BOOST_TEST(newMsgChat->text == msg.text);
+}
+
+
+using BroodPlacementFixture = WorldFixture<CreateEmptyWorld, 1, 32, 24>;
+BOOST_FIXTURE_TEST_CASE(BroodPlacementPresentationPreservesOldSaveState, BroodPlacementFixture)
+{
+    world.GetPlayer(0).nation = Nation::BroodSwarm;
+    const std::array<MapPoint, 2> positions = {MapPoint(3, 4), MapPoint(world.GetWidth()-1, world.GetHeight()-1)};
+    const std::array<BuildingType, 2> types = {BuildingType::Brewery, BuildingType::Shipyard};
+    for(unsigned i = 0; i < positions.size(); ++i)
+    {
+        // Keep heights above zero for the downhill uint8_t test case.
+        world.ChangeAltitude(positions[i], 10);
+        world.ChangeAltitude(world.GetNeighbour(positions[i], Direction::SouthEast), 10);
+        auto* building = BuildingFactory::CreateBuilding(world, types[i], positions[i], 0, Nation::BroodSwarm);
+        // New, as-yet uncomputed cache and the old zero cache must both display the corrected entry.
+        SerializedGameData uncomputedBefore;
+        uncomputedBefore.MakeSnapshot(*game);
+        BOOST_TEST(building->GetDoorPoint() == Position(9, 9));
+        SerializedGameData uncomputedAfter;
+        uncomputedAfter.MakeSnapshot(*game);
+        BOOST_CHECK_EQUAL_COLLECTIONS(uncomputedBefore.GetData(), uncomputedBefore.GetData()+uncomputedBefore.GetLength(),
+                                     uncomputedAfter.GetData(), uncomputedAfter.GetData()+uncomputedAfter.GetLength());
+        BOOST_TEST(building->GetDoorPointX() == 0);
+        BOOST_TEST(building->GetDoorPointY() == 0);
+        const auto flag = building->GetFlagPos();
+        const auto altitude = world.GetNode(flag).altitude;
+        for(const int delta : {-1, 0, 1})
+        {
+            world.ChangeAltitude(flag, altitude + delta);
+            const int dy = 28 - delta * 5;
+            BOOST_TEST(building->GetDoorPoint() == Position(9 * 28 / dy, 9));
+            BOOST_TEST(building->GetDoorPointX() == 0);
+            BOOST_TEST(building->GetDoorPointY() == 0);
+        }
+        world.ChangeAltitude(flag, altitude);
+    }
+    const MapPoint sitePos(7,4);
+    auto* site = new noBuildingSite(BuildingType::Brewery, sitePos, 0);
+    world.SetNO(sitePos, site);
+    BOOST_TEST(site->GetDoorPoint() == Position(9,9));
+    BOOST_TEST(site->GetDoorPointX() == 0);
+    const MapPoint sawmillPos(11,4);
+    auto* sawmill = BuildingFactory::CreateBuilding(world, BuildingType::Sawmill, sawmillPos, 0, Nation::BroodSwarm);
+    BOOST_TEST(sawmill->GetDoorPoint() == Position(0,0));
+    world.GetPlayer(0).nation = Nation::Romans;
+    auto* roman = BuildingFactory::CreateBuilding(world, BuildingType::Brewery, MapPoint(15,4), 0, Nation::Romans);
+    BOOST_TEST(roman->GetDoorPoint() == Position(16,16));
+    world.GetPlayer(0).nation = Nation::BroodSwarm;
+
+    SerializedGameData before;
+    before.MakeSnapshot(*game);
+    for(const auto pt : positions)
+        BOOST_TEST(world.GetSpecObj<noBaseBuilding>(pt)->GetDoorPoint() == Position(9,9));
+    SerializedGameData after;
+    after.MakeSnapshot(*game);
+    BOOST_CHECK_EQUAL_COLLECTIONS(before.GetData(), before.GetData()+before.GetLength(),
+                                 after.GetData(), after.GetData()+after.GetLength());
+    // Load a world containing exactly the old serialized zero entrance caches.
+    MockLocalGameState lgs;
+    em.Clear(); world.Unload(); before.ReadSnapshot(*game,lgs);
+    for(const auto pt : positions)
+    {
+        auto* loaded = world.GetSpecObj<noBaseBuilding>(pt);
+        BOOST_TEST(loaded->GetDoorPointX() == 0);
+        BOOST_TEST(loaded->GetDoorPointY() == 0);
+        BOOST_TEST(loaded->GetDoorPoint() == Position(9,9));
+    }
+    BOOST_TEST(world.GetSpecObj<noBaseBuilding>(sitePos)->GetDoorPoint() == Position(9,9));
+    SerializedGameData reloaded;
+    reloaded.MakeSnapshot(*game);
+    BOOST_CHECK_EQUAL_COLLECTIONS(before.GetData(), before.GetData()+before.GetLength(),
+                                 reloaded.GetData(), reloaded.GetData()+reloaded.GetLength());
+}
+
+
+using BroodAllPlacementFixture = WorldFixture<CreateEmptyWorld, 1, 64, 48>;
+BOOST_FIXTURE_TEST_CASE(BroodAllBuildingVisualEntrancesPreserveSave, BroodAllPlacementFixture)
+{
+    world.GetPlayer(0).nation = Nation::BroodSwarm;
+    const std::array<BuildingType, 16> types = {BuildingType::Barracks, BuildingType::Skinner,
+      BuildingType::Winery, BuildingType::Tannery, BuildingType::CoalMine, BuildingType::LeatherWorks,
+      BuildingType::Fishery, BuildingType::Slaughterhouse, BuildingType::Hunter, BuildingType::Armory,
+      BuildingType::Metalworks, BuildingType::Ironsmelter, BuildingType::Storehouse,
+      BuildingType::PigFarm, BuildingType::DonkeyBreeder, BuildingType::Well};
+    const std::array<Position, 16> entries = {Position(5,5),Position(5,5),Position(3,3),Position(4,4),
+      Position(6,6),Position(3,3),Position(1,1),Position(6,6),Position(2,2),Position(4,4),
+      Position(2,2),Position(1,1),Position(5,5),Position(-10,-10),Position(-2,-6),Position(7,-4)};
+    for(unsigned i=0;i<types.size();++i)
+    {
+        const MapPoint pt(3+4*(i%7),4+6*(i/7));
+        auto* b=BuildingFactory::CreateBuilding(world, types[i], pt,0,Nation::BroodSwarm);
+        BOOST_TEST(b->GetDoorPointX()==0);
+        BOOST_TEST(b->GetDoorPointY()==0);
+    }
+    SerializedGameData before; before.MakeSnapshot(*game);
+    for(unsigned i=0;i<types.size();++i)
+        BOOST_TEST(world.GetSpecObj<noBaseBuilding>(MapPoint(3+4*(i%7),4+6*(i/7)))->GetDoorPoint()==entries[i]);
+    SerializedGameData after;after.MakeSnapshot(*game);
+    BOOST_CHECK_EQUAL_COLLECTIONS(before.GetData(), before.GetData()+before.GetLength(),after.GetData(),after.GetData()+after.GetLength());
+    MockLocalGameState lgs;em.Clear();world.Unload();before.ReadSnapshot(*game,lgs);
+    for(unsigned i=0;i<types.size();++i)
+        BOOST_TEST(world.GetSpecObj<noBaseBuilding>(MapPoint(3+4*(i%7),4+6*(i/7)))->GetDoorPoint()==entries[i]);
+    const MapPoint sitePos(40,4);auto* site=new noBuildingSite(BuildingType::Well,sitePos,0);world.SetNO(sitePos,site);
+    BOOST_TEST(site->GetDoorPoint()==Position(3,-4));
+}
+
+BOOST_AUTO_TEST_CASE(BroodPigGateRouteClearsFeedingTrough)
+{
+    for(const int flagY : {18,23,28,33,38})
+    {
+        const DrawPoint flag(28,flagY);
+        BOOST_TEST(BroodPigAccessPoint(flag,0)==DrawPoint(-10,-10));
+        BOOST_TEST(BroodPigAccessPoint(flag,30)==DrawPoint(-5,5));
+        BOOST_TEST(BroodPigAccessPoint(flag,100)==flag);
+        DrawPoint previous(-10,-10);
+        for(unsigned phase=0;phase<=100;++phase)
+        {
+            const auto pt=BroodPigAccessPoint(flag,phase);
+            // The route passes through the left gate and stays in front of the right trough.
+            BOOST_TEST(!(pt.x>=0 && pt.x<=13 && pt.y>=-4 && pt.y<=3));
+            BOOST_TEST(std::abs(pt.x-previous.x)<=1);
+            BOOST_TEST(std::abs(pt.y-previous.y)<=1);
+            previous=pt;
+        }
+    }
+    BOOST_TEST(BroodBuildingOffset(Nation::Romans,BuildingType::Barracks)==DrawPoint(0,0));
+    BOOST_TEST(BroodBuildingOffset(Nation::BroodSwarm,BuildingType::Sawmill)==DrawPoint(0,0));
 }
 
 BOOST_AUTO_TEST_SUITE_END()

@@ -4,6 +4,7 @@
 
 #include "nofTanner.h"
 #include "GamePlayer.h"
+#include "gameData/BroodBuildingPlacement.h"
 #include "LeatherLoader.h"
 #include "Loader.h"
 #include "SoundManager.h"
@@ -20,12 +21,16 @@ nofTanner::nofTanner(SerializedGameData& sgd, const unsigned obj_id) : nofWorkma
 
 void nofTanner::DrawWorking(DrawPoint drawPt)
 {
-    constexpr helpers::EnumArray<DrawPoint, Nation> offsets = {{{28, -14}, {28, -8}, {-14, -22}, {-5, -25}, {17, -35}}};
+    drawPt += BroodBuildingOffset(workplace->GetNation(), workplace->GetBuildingType());
+    constexpr helpers::EnumArray<DrawPoint, Nation> offsets = {{{28, -14}, {28, -8}, {-14, -22}, {-5, -25}, {17, -35},
+   {},
+   {},
+   {-20, 8}}};
 
     const unsigned now_id = GAMECLIENT.Interpolate(136, current_ev);
 
     LOADER
-      .GetPlayerImage("leather_bobs",
+      .GetWorkImage(world->GetPlayer(player).nation, "leather_bobs",
                       leatheraddon::bobIndex[leatheraddon::BobType::TanneryWorkWindowAnimation] + (now_id) % 8)
       ->DrawFull(drawPt + offsets[workplace->GetNation()], COLOR_WHITE, world->GetPlayer(workplace->GetPlayer()).color);
 

@@ -38,7 +38,7 @@ void nofWinegrower::DrawWorking(DrawPoint drawPt)
     if(harvest)
     {
         const unsigned now_id = GAMECLIENT.Interpolate(44, current_ev);
-        LOADER.GetPlayerImage("wine_bobs", bobIndex[BobTypes::WINEGROWER_PICKING_GRAPES_ANIMATION] + now_id % 4)
+        LOADER.GetWorkImage(world->GetPlayer(player).nation, "wine_bobs", bobIndex[BobTypes::WINEGROWER_PICKING_GRAPES_ANIMATION] + now_id % 4)
           ->DrawFull(drawPt, COLOR_WHITE, world->GetPlayer(player).color);
     } else
     {
@@ -57,7 +57,7 @@ void nofWinegrower::DrawWorking(DrawPoint drawPt)
         } else
             draw_id = bobIndex[BobTypes::WINEGROWER_PLANTING_ANIMATION] + now_id % 4;
 
-        LOADER.GetPlayerImage("wine_bobs", draw_id)->DrawFull(drawPt, COLOR_WHITE, world->GetPlayer(player).color);
+        LOADER.GetWorkImage(world->GetPlayer(player).nation, "wine_bobs", draw_id)->DrawFull(drawPt, COLOR_WHITE, world->GetPlayer(player).color);
     }
 }
 
