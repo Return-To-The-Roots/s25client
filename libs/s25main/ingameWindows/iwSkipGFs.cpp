@@ -7,6 +7,7 @@
 #include "controls/ctrlEdit.h"
 #include "helpers/Range.h"
 #include "network/GameClient.h"
+#include "touch/TouchUi.h"
 #include "gameData/const_gui_ids.h"
 #include "s25util/StringConversion.h"
 #include "s25util/colors.h"
@@ -44,6 +45,8 @@ iwSkipGFs::iwSkipGFs(GameWorldView& gwv)
     DrawPoint curPos(edtOffset, 28);
     ctrlEdit* edit = addEdit(ID_edtToGf, curPos, edtSize, TextureColor::Grey, NormalFont);
     edit->setFocus();
+    if(touch::isTouchDevice())
+        edit->showScreenKeyboard();
     curPos.x -= spacing;
     addText(ID_lblToGf, curPos + DrawPoint(0, 4), _("to GameFrame:"), COLOR_YELLOW, FontStyle::RIGHT, NormalFont);
     curPos.x += edtSize.x + spacing * 2;

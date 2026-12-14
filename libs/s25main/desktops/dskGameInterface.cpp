@@ -9,6 +9,7 @@
 #include "GamePlayer.h"
 #include "Loader.h"
 #include "NWFInfo.h"
+#include "PlatformFeatures.h"
 #include "Settings.h"
 #include "SoundManager.h"
 #include "WindowManager.h"
@@ -22,6 +23,7 @@
 #include "buildings/nobUsual.h"
 #include "controls/ctrlImageButton.h"
 #include "controls/ctrlText.h"
+#include "desktops/dskSinglePlayer.h"
 #include "driver/MouseCoords.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "helpers/format.hpp"
@@ -35,6 +37,7 @@
 #include "ingameWindows/iwBuildingProductivities.h"
 #include "ingameWindows/iwBuildingSite.h"
 #include "ingameWindows/iwBuildings.h"
+#include "ingameWindows/iwConnecting.h"
 #include "ingameWindows/iwDiplomacy.h"
 #include "ingameWindows/iwDistribution.h"
 #include "ingameWindows/iwEconomicProgress.h"
@@ -48,6 +51,7 @@
 #include "ingameWindows/iwMilitary.h"
 #include "ingameWindows/iwMilitaryBuilding.h"
 #include "ingameWindows/iwMinimap.h"
+#include "ingameWindows/iwMsgbox.h"
 #include "ingameWindows/iwMusicPlayer.h"
 #include "ingameWindows/iwOptionsWindow.h"
 #include "ingameWindows/iwPostWindow.h"
@@ -64,6 +68,7 @@
 #include "ingameWindows/iwTransport.h"
 #include "ingameWindows/iwVictory.h"
 #include "lua/GameDataLoader.h"
+#include "network/CreateServerInfo.h"
 #include "network/GameClient.h"
 #include "notifications/BuildingNote.h"
 #include "notifications/NotificationManager.h"
@@ -75,6 +80,8 @@
 #include "postSystem/PostBox.h"
 #include "postSystem/PostMsg.h"
 #include "random/Random.h"
+#include "touch/MapHitTesting.h"
+#include "touch/TouchUi.h"
 #include "world/GameWorldBase.h"
 #include "world/GameWorldViewer.h"
 #include "nodeObjs/noFlag.h"
@@ -155,12 +162,13 @@ dskGameInterface::dskGameInterface(std::shared_ptr<Game> game, std::shared_ptr<c
     barPos += DrawPoint(18, 24);
 
     addText(ID_txtNumMsg, barPos, "", COLOR_YELLOW, FontStyle::CENTER | FontStyle::VCENTER, SmallFont);
+    dock_.init({ID_btMap, ID_btOptions, ID_btConstructionAid, ID_btPost}, ID_txtNumMsg);
 
     const_cast<Game&>(*game_).world_.setGameInterface(this);
 
     std::fill(borders.begin(), borders.end(), (glArchivItem_Bitmap*)(nullptr));
     cbb.loadEdges(LOADER.getArchive("resource"));
-    cbb.buildBorder(VIDEODRIVER.getRenderSize(), borders);
+    cbb.buildBorder(touch::getBorderBuildSize(VIDEODRIVER.getRenderSize()), borders);
 
     initPlayer();
     if(initOGL)
@@ -304,7 +312,7 @@ void dskGameInterface::resize(const Extent& newSize)
     // recreate borders
     for(auto& border : borders)
         deletePtr(border);
-    cbb.buildBorder(newSize, borders);
+    cbb.buildBorder(touch::getBorderBuildSize(newSize), borders);
 
     // move buttons
     // Get real renderer size as newSize may get capped but we want to keep the manually drawn borders intact
@@ -331,8 +339,52 @@ void dskGameInterface::resize(const Extent& newSize)
     barPos += DrawPoint(18, 24);
     auto* text = getCtrl<ctrlText>(ID_txtNumMsg);
     text->setPos(barPos);
+    dock_.place();
 
     gwv.resize(newSize);
+}
+
+bool dskGameInterface::runsInBackground() const
+{
+    // The other players would have to wait, so keep network games running
+    return !game_->world_.isSinglePlayer() && !GAMECLIENT.isReplayModeOn();
+}
+
+bool dskGameInterface::defersSystemGestures() const
+{
+    return !GAMECLIENT.isPaused();
+}
+
+void dskGameInterface::msgAppLifecycle(AppLifecycleEvent event)
+{
+    switch(event)
+    {
+        case AppLifecycleEvent::Deactivated:
+            // Single player games and replays wait for the player
+            if(!runsInBackground() && !GAMECLIENT.isPaused())
+            {
+                GAMECLIENT.setPause(true);
+                pausedForBackground_ = true;
+            }
+            break;
+        case AppLifecycleEvent::EnteredBackground:
+            // The system may kill the app in the background without further notice
+            if(!GAMECLIENT.isReplayModeOn())
+                GAMECLIENT.saveAutosave();
+            break;
+        case AppLifecycleEvent::BackgroundTimeRunningOut:
+            // Save the progress of a network game before the app gets suspended
+            if(runsInBackground())
+                GAMECLIENT.saveAutosave();
+            break;
+        case AppLifecycleEvent::Activated:
+            if(pausedForBackground_)
+            {
+                pausedForBackground_ = false;
+                GAMECLIENT.setPause(false);
+            }
+            break;
+    }
 }
 
 void dskGameInterface::msgButtonClick(const unsigned ctrl_id)
@@ -349,12 +401,36 @@ void dskGameInterface::msgButtonClick(const unsigned ctrl_id)
             WINDOWMANAGER.toggleWindow(std::make_unique<iwPostWindow>(gwv, getPostBox()));
             updatePostIcon(getPostBox().getNumMsgs(), false);
             break;
+        default: dock_.onClick(ctrl_id); break;
+    }
+}
+
+void dskGameInterface::resumeFromSavegame(const boost::filesystem::path& savegame)
+{
+    const CreateServerInfo csi(ServerType::Local, SETTINGS.server.localPort, savegame.stem().string());
+    WINDOWMANAGER.switchTo(std::make_unique<dskSinglePlayer>());
+    if(GAMECLIENT.hostGame(csi, {savegame, MapType::Savegame}))
+        WINDOWMANAGER.showAfterSwitch(std::make_unique<iwConnecting>(csi.type, nullptr, true));
+    else
+    {
+        WINDOWMANAGER.showAfterSwitch(std::make_unique<iwMsgbox>(_("Error"),
+                                                                 _("The specified file couldn't be loaded!"), nullptr,
+                                                                 MsgboxButton::Ok, MsgboxIcon::ExclamationRed));
     }
 }
 
 void dskGameInterface::msgPaintBefore()
 {
     Desktop::msgPaintBefore();
+
+    // Only happens here, as this is not reached while the app is in the background
+    if(resumeSavegame_)
+    {
+        resumeFromSavegame(*resumeSavegame_);
+        resumeSavegame_.reset();
+    }
+
+    touchMap_.update();
 
     // Spiel ausführen
     run();
@@ -363,8 +439,10 @@ void dskGameInterface::msgPaintBefore()
     const DrawPoint figPadding(12, 12);
     const DrawPoint screenSize(VIDEODRIVER.getRenderSize());
     // Rahmen zeichnen
-    borders[0]->drawFull(DrawPoint(0, 0));                                      // oben (mit Ecken)
-    borders[1]->drawFull(DrawPoint(0, screenSize.y - figPadding.y));            // unten (mit Ecken)
+    if(!touch::drawNarrowBorder(*borders[0], 0, screenSize.x))
+        borders[0]->drawFull(DrawPoint(0, 0)); // oben (mit Ecken)
+    if(!touch::drawNarrowBorder(*borders[1], screenSize.y - figPadding.y, screenSize.x))
+        borders[1]->drawFull(DrawPoint(0, screenSize.y - figPadding.y));        // unten (mit Ecken)
     borders[2]->drawFull(DrawPoint(0, figPadding.y));                           // links
     borders[3]->drawFull(DrawPoint(screenSize.x - figPadding.x, figPadding.y)); // rechts
 
@@ -378,9 +456,12 @@ void dskGameInterface::msgPaintBefore()
     imgFigLeftBot.drawFull(DrawPoint(figPadding.x, screenSize.y - figPadding.y - imgFigLeftBot.getHeight()));
     imgFigRightBot.drawFull(screenSize - figPadding - imgFigRightBot.getSize());
 
-    glArchivItem_Bitmap& imgButtonBar = *LOADER.getImageN("resource", 29);
-    imgButtonBar.drawFull(
-      DrawPoint((screenSize.x - imgButtonBar.getWidth()) / 2, screenSize.y - imgButtonBar.getHeight()));
+    if(!dock_.draw())
+    {
+        glArchivItem_Bitmap& imgButtonBar = *LOADER.getImageN("resource", 29);
+        imgButtonBar.drawFull(
+          DrawPoint((screenSize.x - imgButtonBar.getWidth()) / 2, screenSize.y - imgButtonBar.getHeight()));
+    }
 }
 
 void dskGameInterface::msgPaintAfter()
@@ -492,11 +573,15 @@ void dskGameInterface::msgPaintAfter()
 
 bool dskGameInterface::contextClick(const MouseCoords& mc)
 {
+    // Only finger taps may snap to a nearby action target. Mouse, trackpad, pencil and road building keep the exact
+    // point that the regular selection found.
+    const MapPoint contextPt = touch::resolveMapTap(gwv, mc, gwv.getSelectedPt(), road.mode != RoadBuildMode::Disabled);
+
     // Handle road building mode if active
     if(road.mode != RoadBuildMode::Disabled)
     {
         // in "richtige" Map-Koordinaten Konvertieren, den aktuellen selektierten Punkt
-        const MapPoint selPt = gwv.getSelectedPt();
+        const MapPoint selPt = contextPt;
 
         if(selPt == road.point)
         {
@@ -558,7 +643,7 @@ bool dskGameInterface::contextClick(const MouseCoords& mc)
 
         iwAction::Tabs actionTabs;
 
-        const MapPoint cSel = gwv.getSelectedPt();
+        const MapPoint cSel = contextPt;
 
         // Vielleicht steht hier auch ein Schiff?
         if(const noShip* ship = worldViewer.getShip(cSel))
@@ -710,8 +795,11 @@ bool dskGameInterface::msgLeftDown(const MouseCoords& mc)
     const auto btOrig = DrawPoint(VIDEODRIVER.getRenderSize().x / 2 - imgButtonBar.getWidth() / 2,
                                   VIDEODRIVER.getRenderSize().y - imgButtonBar.getHeight())
                         + btOffset;
-    if(isPointInRect(mc.pos, Rect(btOrig, btSize * 4u)))
+    if(isPointInRect(mc.pos, dock_.barRect(Rect(btOrig, btSize * 4u))))
         return false;
+
+    if(touchMap_.onLeftDown(mc))
+        return true;
 
     if(!VIDEODRIVER.isTouch())
     {
@@ -735,6 +823,7 @@ bool dskGameInterface::msgLeftDown(const MouseCoords& mc)
 
 bool dskGameInterface::msgLeftUp(const MouseCoords& mc)
 {
+    touchMap_.onLeftUp(mc);
     if(isScrolling)
     {
         stopScrolling();
@@ -743,7 +832,8 @@ bool dskGameInterface::msgLeftUp(const MouseCoords& mc)
 
     // num_tfingers is reduced after this function to check if it's still a touch event
     // Was touch duration short enough to trigger conext click?
-    if(mc.num_tfingers == 1 && (VIDEODRIVER.getTickCount() - touchDuration) < TOUCH_MAX_CLICK_INTERVAL)
+    if(mc.num_tfingers == 1 && touchMap_.allowsClick()
+       && (VIDEODRIVER.getTickCount() - touchDuration) < TOUCH_MAX_CLICK_INTERVAL)
         return contextClick(mc);
 
     return false;
@@ -751,6 +841,9 @@ bool dskGameInterface::msgLeftUp(const MouseCoords& mc)
 
 bool dskGameInterface::msgMouseMove(const MouseCoords& mc)
 {
+    if(touchMap_.onMouseMove(mc))
+        return true;
+
     if(!isScrolling)
     {
         if(mc.num_tfingers == 1)
@@ -762,19 +855,24 @@ bool dskGameInterface::msgMouseMove(const MouseCoords& mc)
     if(SETTINGS.interface.mapScrollMode == MapScrollMode::GrabAndDrag)
     {
         const Position mapPos = gwv.viewPosToMap(mc.pos);
+        if(mapPos != startScrollPt)
+            VIDEODRIVER.requestHighFramerate();
         gwv.moveBy(-(mapPos - startScrollPt));
         startScrollPt = mapPos;
     } else
     {
-        int acceleration = SETTINGS.global.smartCursor ? 2 : 3;
+        const bool canWarp = SETTINGS.global.smartCursor && platform::canWarpMouseCursor;
+        int acceleration = canWarp ? 2 : 3;
 
         if(SETTINGS.interface.mapScrollMode == MapScrollMode::ScrollSame)
             acceleration = -acceleration;
 
+        if(mc.pos != startScrollPt)
+            VIDEODRIVER.requestHighFramerate();
         gwv.moveBy((mc.pos - startScrollPt) * acceleration);
-        VIDEODRIVER.setMousePos(startScrollPt);
-
-        if(!SETTINGS.global.smartCursor)
+        if(canWarp)
+            VIDEODRIVER.setMousePos(startScrollPt);
+        else
             startScrollPt = mc.pos;
     }
 
@@ -838,7 +936,11 @@ bool dskGameInterface::msgKeyDown(const KeyEvent& ke)
         case KeyType::F9:
             WINDOWMANAGER.toggleWindow(std::make_unique<iwTextfile>("readme.txt", _("Readme!")));
             return true;
-        case KeyType::F10: WINDOWMANAGER.toggleWindow(std::make_unique<iwSettings>()); return true;
+        case KeyType::F10:
+            // Window mode and resolution have no effect where there is nothing to choose
+            if(platform::hasDisplayModes)
+                WINDOWMANAGER.toggleWindow(std::make_unique<iwSettings>());
+            return true;
         case KeyType::F11: // Music player (midi files)
             WINDOWMANAGER.toggleWindow(std::make_unique<iwMusicPlayer>());
             return true;
@@ -955,13 +1057,17 @@ bool dskGameInterface::msgKeyDown(const KeyEvent& ke)
     return false;
 }
 
-bool dskGameInterface::msgWheelUp(const MouseCoords&)
+bool dskGameInterface::msgWheelUp(const MouseCoords& mc)
 {
+    if(touchMap_.onWheel(mc, true))
+        return true;
     wheelZoom(ZOOM_WHEEL_INCREMENT);
     return true;
 }
-bool dskGameInterface::msgWheelDown(const MouseCoords&)
+bool dskGameInterface::msgWheelDown(const MouseCoords& mc)
 {
+    if(touchMap_.onWheel(mc, false))
+        return true;
     wheelZoom(-ZOOM_WHEEL_INCREMENT);
     return true;
 }
@@ -997,8 +1103,8 @@ void dskGameInterface::run()
     noTree::resetDrawCounter();
 
     unsigned waterPercent;
-    // Draw mouse only if not on window
-    bool drawMouse = WINDOWMANAGER.findWindowAtPos(VIDEODRIVER.getMousePos()) == nullptr;
+    // Draw mouse only if not on window and not using touch
+    bool drawMouse = !touch::isTouchInput() && WINDOWMANAGER.findWindowAtPos(VIDEODRIVER.getMousePos()) == nullptr;
     gwv.draw(road, actionwindow != nullptr ? actionwindow->getSelectedPt() : MapPoint::invalid(), drawMouse,
              &waterPercent);
 
@@ -1253,6 +1359,11 @@ void dskGameInterface::CI_Error(const ClientError ce)
 {
     messenger.addMessage("", 0, ChatDestination::System, clientErrorToStr(ce), COLOR_RED);
     GAMECLIENT.setPause(true);
+    // The system can take the sockets of a suspended app, including those to our own server (e.g. iOS when locked).
+    // Nothing is lost in a game without other players: Save it now while it still exists and continue on a new server
+    if(platform::reclaimsSocketsInBackground && ce == ClientError::ConnectionLost && GAMECLIENT.isHost()
+       && !runsInBackground())
+        resumeSavegame_ = GAMECLIENT.saveAutosave();
 }
 
 /**

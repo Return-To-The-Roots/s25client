@@ -23,10 +23,10 @@ enum
 };
 }
 
-iwConnecting::iwConnecting(ServerType serverType, std::unique_ptr<ILobbyClient> lobbyClient)
+iwConnecting::iwConnecting(ServerType serverType, std::unique_ptr<ILobbyClient> lobbyClient, bool autoStartGame)
     : IngameWindow(CGI_CONNECTING, IngameWindow::posCenter, Extent(300, 120), _("Connecting"),
                    LOADER.getImageN("resource", 41), true, CloseBehavior::Custom),
-      serverType_(serverType), lobbyClient_(std::move(lobbyClient))
+      serverType_(serverType), lobbyClient_(std::move(lobbyClient)), autoStartGame_(autoStartGame)
 {
     WINDOWMANAGER.setCursor(Cursor::Moon);
 
@@ -84,7 +84,8 @@ void iwConnecting::CI_NextConnectState(const ConnectState cs)
         case ConnectState::QuerySettings: setStatus(_("Waiting for server info...")); break;
         case ConnectState::Finished:
             WINDOWMANAGER.switchTo(std::make_unique<dskGameLobby>(serverType_, GAMECLIENT.getGameLobby(),
-                                                                  GAMECLIENT.getPlayerId(), std::move(lobbyClient_)));
+                                                                  GAMECLIENT.getPlayerId(), std::move(lobbyClient_),
+                                                                  autoStartGame_));
             close();
             break;
     }

@@ -22,6 +22,7 @@
 #include "ogl/glArchivItem_Bitmap_Player.h"
 #include "ogl/glArchivItem_Bob.h"
 #include "ogl/glFont.h"
+#include "touch/TouchUi.h"
 #include "world/GameWorldBase.h"
 #include "world/GameWorldView.h"
 #include "world/GameWorldViewer.h"
@@ -90,20 +91,25 @@ void iwShip::drawContent()
         // Immer noch nicht? Dann gibt es keine Schiffe mehr und wir zeigen eine entsprechende Meldung an
         if(!ship)
         {
-            NormalFont->draw(getDrawPos() + DrawPoint(getSize().x / 2, 60), _("No ships available"),
-                             FontStyle::CENTER | FontStyle::NO_OUTLINE, COLOR_WINDOWBROWN);
+            NormalFont->draw(getDrawPos() + DrawPoint(getSize().x / 2, touch::skinPos(*this, DrawPoint(0, 60)).y),
+                             _("No ships available"), FontStyle::CENTER | FontStyle::NO_OUTLINE, COLOR_WINDOWBROWN);
             return;
         }
     }
 
     // Schiffsname
-    NormalFont->draw(getDrawPos() + DrawPoint(42, 42), ship->getName(), FontStyle::NO_OUTLINE, COLOR_WINDOWBROWN);
+    NormalFont->draw(getDrawPos() + touch::skinPos(*this, DrawPoint(42, 42)), ship->getName(), FontStyle::NO_OUTLINE,
+                     COLOR_WINDOWBROWN);
     // Schiffs-Nr.
     valByValFmt % (ship_id + 1) % owner.getNumShips();
-    NormalFont->draw(getDrawPos() + DrawPoint(208, 42), valByValFmt.str(), FontStyle::RIGHT | FontStyle::NO_OUTLINE,
-                     COLOR_WINDOWBROWN);
+    NormalFont->draw(getDrawPos() + touch::skinPos(*this, DrawPoint(208, 42)), valByValFmt.str(),
+                     FontStyle::RIGHT | FontStyle::NO_OUTLINE, COLOR_WINDOWBROWN);
     // Das Schiffs-Bild
-    LOADER.getImageN("boot_z", 12)->drawFull(getDrawPos() + DrawPoint(138, 117));
+    {
+        // The window may have the skin of the touch UI: the picture is drawn with the coordinates of the classic window
+        touch::SkinDrawScope scope(*this);
+        LOADER.getImageN("boot_z", 12)->drawFull(getDrawPos() + DrawPoint(138, 117));
+    }
 
     // Expeditions-Buttons malen?
     if(ship->isWaitingForExpeditionInstructions())
@@ -231,6 +237,8 @@ void iwShip::drawCargo()
         orderedFigures[Job::Scout] = gwv.getWorld().getGGS().getNumScoutsExpedition();
     }
 
+    // The figures and wares are drawn with the coordinates of the classic window
+    touch::SkinDrawScope scope(*this);
     // Start Offset zum malen
     const DrawPoint startPt = getDrawPos() + DrawPoint(40, 130);
 

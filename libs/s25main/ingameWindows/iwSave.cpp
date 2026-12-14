@@ -21,6 +21,7 @@
 #include "iwConnecting.h"
 #include "iwMsgbox.h"
 #include "network/GameClient.h"
+#include "touch/TouchUi.h"
 #include "gameData/GameConsts.h"
 #include "gameData/const_gui_ids.h"
 #include "liblobby/LobbyClient.h"
@@ -64,6 +65,10 @@ iwSaveLoad::iwSaveLoad(const std::string& window_title, ITexture* btImg, const u
     addImageButton(ID_btSaveOrLoad, DrawPoint(540, 341), Extent(40, 40), TextureColor::Green2, btImg);
     // Initially fill the table
     refreshTable();
+
+    // Touch devices: window or full screen page (the controls of iwSave that are added later are found when the
+    // window is laid out)
+    touch::setupSaveLoadWindow(*this);
 }
 
 void iwSaveLoad::msgEditEnter(const unsigned /*ctrl_id*/)
@@ -73,6 +78,8 @@ void iwSaveLoad::msgEditEnter(const unsigned /*ctrl_id*/)
 
 void iwSaveLoad::msgButtonClick(const unsigned ctrl_id)
 {
+    if(touch::handleSaveLoadButton(*this, ctrl_id))
+        return;
     RTTR_Assert(ctrl_id == ID_btSaveOrLoad);
     saveLoad();
 }

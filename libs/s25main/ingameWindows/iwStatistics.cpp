@@ -17,6 +17,7 @@
 #include "network/GameClient.h"
 #include "ogl/FontStyle.h"
 #include "ogl/glFont.h"
+#include "touch/TouchUi.h"
 #include "world/GameWorldBase.h"
 #include "world/GameWorldViewer.h"
 #include "gameData/PortraitConsts.h"
@@ -295,13 +296,17 @@ void iwStatistics::drawPlayerBox(DrawPoint const& drawPt, const GamePlayer& play
     auto const playerBoxRect = Rect(DrawPoint(drawPt.x, drawPt.y + 47), Extent(34, 12));
     auto const playerStatusPosition =
       DrawPoint(playerBoxRect.getOrigin() + playerBoxRect.getSize() / 2 + DrawPoint(0, 1));
-    drawRectangle(playerBoxRect, player.color);
-    SmallFont->draw(playerStatusPosition, getPlayerStatus(player), FontStyle::CENTER | FontStyle::VCENTER,
-                    COLOR_YELLOW);
+    {
+        touch::SkinDrawScope scope(*this);
+        drawRectangle(playerBoxRect, player.color);
+    }
+    SmallFont->draw(touch::skinPosAbs(*this, playerStatusPosition), getPlayerStatus(player),
+                    FontStyle::CENTER | FontStyle::VCENTER, COLOR_YELLOW);
 }
 
 void iwStatistics::drawPlayerAlliances(DrawPoint const& drawPt, const GamePlayer& player)
 {
+    touch::SkinDrawScope scope(*this);
     constexpr unsigned spacingAllianceRects = 1;
     constexpr Extent allianceRectExtent(4, 6);
     constexpr unsigned allianceRectOffset = allianceRectExtent.x + spacingAllianceRects;
@@ -350,6 +355,8 @@ void iwStatistics::drawStatistic(StatisticType type)
         txtMinValueY->setText(std::to_string(min));
 
     // Draw the line diagram
+    touch::SkinDrawScope scope(*this);
+    const unsigned lineWidth = touch::skinLength(*this, 2);
     const DrawPoint topLeft = getPos() + topLeftRel;
     DrawPoint previousPos;
 
@@ -371,7 +378,7 @@ void iwStatistics::drawStatistic(StatisticType type)
             else
                 curPos.y -= (curStatVal * diagramSize.y) / max;
             if(i != 0)
-                drawLine(curPos, previousPos, 2, playerColor);
+                drawLine(curPos, previousPos, lineWidth, playerColor);
             previousPos = curPos;
         }
     }
@@ -381,27 +388,33 @@ void iwStatistics::drawAxis()
 {
     const DrawPoint topLeft = getPos() + topLeftRel;
     const auto axisColor = makeColor(255, 88, 44, 16);
+    {
+        touch::SkinDrawScope scope(*this);
+        const unsigned lineWidth = touch::skinLength(*this, 1);
 
-    // X-axis, horizontal
-    // slightly lower to see zero line, offset so it starts with last (leftmost) value of right-aligned graph
-    const auto startPoint = topLeft + DrawPoint(stepX, diagramSize.y + 2);
-    drawLine(startPoint, topLeft + diagramSize + DrawPoint(0, 2), 1, axisColor);
+        // X-axis, horizontal
+        // slightly lower to see zero line, offset so it starts with last (leftmost) value of right-aligned graph
+        const auto startPoint = topLeft + DrawPoint(stepX, diagramSize.y + 2);
+        drawLine(startPoint, topLeft + diagramSize + DrawPoint(0, 2), lineWidth, axisColor);
 
-    // Y-axis, vertical
-    drawLine(topLeft + DrawPoint(diagramSize.x, 0), topLeft + diagramSize + DrawPoint(0, 5), 1, axisColor);
+        // Y-axis, vertical
+        drawLine(topLeft + DrawPoint(diagramSize.x, 0), topLeft + diagramSize + DrawPoint(0, 5), lineWidth, axisColor);
 
-    // Marks on y-axis
-    drawLine(topLeft + DrawPoint(diagramSize.x - 3, 0), topLeft + DrawPoint(diagramSize.x + 4, 0), 1, axisColor);
-    drawLine(topLeft + DrawPoint(diagramSize.x - 3, diagramSize.y / 2),
-             topLeft + DrawPoint(diagramSize.x + 4, diagramSize.y / 2), 1, axisColor);
+        // Marks on y-axis
+        drawLine(topLeft + DrawPoint(diagramSize.x - 3, 0), topLeft + DrawPoint(diagramSize.x + 4, 0), lineWidth,
+                 axisColor);
+        drawLine(topLeft + DrawPoint(diagramSize.x - 3, diagramSize.y / 2),
+                 topLeft + DrawPoint(diagramSize.x + 4, diagramSize.y / 2), lineWidth, axisColor);
+    }
 
-    // Marks on x-axis
+    // Marks on x-axis (the labels already have the position in the window)
     for(const auto* lbl : timeAnnotations)
     {
         if(lbl->isVisible())
         {
             const auto lblPos = lbl->getDrawPos();
-            drawLine(lblPos - DrawPoint(0, 4), lblPos - DrawPoint(0, 2), 1, axisColor);
+            drawLine(lblPos - DrawPoint(0, touch::skinLength(*this, 4)),
+                     lblPos - DrawPoint(0, touch::skinLength(*this, 2)), 1, axisColor);
         }
     }
 }
@@ -449,7 +462,7 @@ void iwStatistics::updateTimeAxisLabels()
     DrawPoint curPos = topLeftRel + offset + DrawPoint(0, diagramSize.y);
     for(const auto i : helpers::range(1, numMarks))
     {
-        timeAnnotations[i]->setPos(curPos);
+        timeAnnotations[i]->setPos(touch::skinPos(*this, curPos));
         timeAnnotations[i]->setVisible(true);
         curPos.x += (diagramSize.x - offset.x) / (numMarks - 1);
     }
@@ -457,6 +470,7 @@ void iwStatistics::updateTimeAxisLabels()
         timeAnnotations[i]->setVisible(false);
 
     // Zero is used for all time periods
-    timeAnnotations[0]->setPos(topLeftRel + diagramSize + DrawPoint(0, offset.y)); // Exactly at the end of the x-axis
+    // Exactly at the end of the x-axis
+    timeAnnotations[0]->setPos(touch::skinPos(*this, topLeftRel + diagramSize + DrawPoint(0, offset.y)));
     timeAnnotations[0]->setText("0");
 }

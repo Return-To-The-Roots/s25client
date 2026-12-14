@@ -2,7 +2,11 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "DynamicFramerate.h"
 #include "PointOutput.h"
+#include "Settings.h"
+#include "WindowManager.h"
+#include "driver/MouseCoords.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "helpers/containerUtils.h"
 #include "mockupDrivers/MockupVideoDriver.h"
@@ -13,6 +17,8 @@
 #include <s25util/warningSuppression.h>
 #include <glad/glad.h>
 #include <boost/test/unit_test.hpp>
+#include <chrono>
+#include <thread>
 
 // LCOV_EXCL_START
 static std::ostream& operator<<(std::ostream& os, const VideoMode mode)
@@ -264,4 +270,62 @@ BOOST_AUTO_TEST_CASE(AutoGuiScale)
         BOOST_TEST(driver->getDpiScale() == 2.f);
         BOOST_TEST(driver->getGuiScale().percent() == 200u);
     }
+}
+
+BOOST_FIXTURE_TEST_CASE(DynamicDisplayFramerate, uiHelper::Fixture)
+{
+    auto* driver = uiHelper::getVideoDriver();
+    const auto recreateScreen = [] {
+        rttr::test::LogAccessor logAcc;
+        VIDEODRIVER.destroyScreen();
+        VIDEODRIVER.createScreen(VideoMode(800, 600), DisplayMode::Windowed);
+        logAcc.clearLog();
+    };
+    // Display with variable refresh rate (ProMotion)
+    driver->maxDisplayFramerate_ = 120;
+    recreateScreen();
+
+    VIDEODRIVER.setIdleFramerate(30);
+    VIDEODRIVER.swapBuffers();
+    BOOST_TEST(driver->displayFramerate_ == 30);
+    // The framerate setting does not override the dynamic rate
+    VIDEODRIVER.setTargetFramerate(0);
+    VIDEODRIVER.swapBuffers();
+    BOOST_TEST(driver->displayFramerate_ == 30);
+
+    VIDEODRIVER.requestHighFramerate();
+    VIDEODRIVER.swapBuffers();
+    BOOST_TEST(driver->displayFramerate_ == 120);
+    // Back to the idle rate after the hold time
+    std::this_thread::sleep_for(DynamicFramerate::holdTime + std::chrono::milliseconds(50));
+    VIDEODRIVER.swapBuffers();
+    BOOST_TEST(driver->displayFramerate_ == 30);
+
+    // Moving a pointer or tapping keys alone does not spike the display rate
+    MouseCoords mc(Position(10, 10));
+    WINDOWMANAGER.msgMouseMove(mc);
+    VIDEODRIVER.swapBuffers();
+    BOOST_TEST(driver->displayFramerate_ == 30);
+    mc.ldown = true;
+    WINDOWMANAGER.msgMouseMove(mc);
+    VIDEODRIVER.swapBuffers();
+    BOOST_TEST(driver->displayFramerate_ == 30);
+    mc.ldown = false;
+    mc.num_tfingers = 1;
+    WINDOWMANAGER.msgMouseMove(mc);
+    VIDEODRIVER.swapBuffers();
+    BOOST_TEST(driver->displayFramerate_ == 30);
+    WINDOWMANAGER.msgKeyDown(KeyEvent(U'a'));
+    VIDEODRIVER.swapBuffers();
+    BOOST_TEST(driver->displayFramerate_ == 30);
+
+    // Fixed display rate: Nothing is changed
+    driver->maxDisplayFramerate_ = 0;
+    driver->displayFramerate_ = 0;
+    recreateScreen();
+    VIDEODRIVER.setIdleFramerate(30);
+    VIDEODRIVER.requestHighFramerate();
+    VIDEODRIVER.swapBuffers();
+    BOOST_TEST(driver->displayFramerate_ == 0);
+    VIDEODRIVER.setTargetFramerate(SETTINGS.video.framerate);
 }

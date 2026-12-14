@@ -78,6 +78,9 @@ public:
 
     /// Set the position for the window after adjusting newPos so the window is in the visible area
     void setPos(DrawPoint newPos, bool saveRestorePos = true);
+    /// Move the mouse cursor to pos (e.g. a default button).
+    /// On a touchscreen move the window instead, so that pos is under the finger.
+    void moveCursorTo(const DrawPoint& pos);
 
     /// Queue the window for closing, will be done in next draw cycle
     virtual void close();
@@ -96,6 +99,9 @@ public:
 
     /// Modal windows cannot be minimized, are always active and stay on top of non-modal ones
     bool isModal() const { return isModal_; }
+
+    /// Whether pos hits the enlarged area of the title bar, close or pin button outside the window (touch only)
+    bool isInButtonTouchArea(const Position& pos) const;
 
     GUI_ID getGUIID() const { return static_cast<GUI_ID>(Window::getID()); }
 
@@ -139,8 +145,13 @@ protected:
     CloseBehavior closeBehavior_;
 
 private:
+    friend struct touch::WindowAccess;
+    /// Draw the frame: title bar, buttons, borders
+    void drawFrame();
     /// Get bounds of given button
     Rect getButtonBounds(IwButton btn) const;
+    /// Get the area that activates the given button, larger than the button itself on touch screens
+    Rect getButtonHitBounds(IwButton btn) const;
 
     bool isModal_;
     bool closeme;

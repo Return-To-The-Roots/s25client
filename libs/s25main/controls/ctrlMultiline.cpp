@@ -43,20 +43,32 @@ void ctrlMultiline::clear()
  */
 void ctrlMultiline::drawImpl()
 {
+    // The lines scroll pixel by pixel on touch devices. This moves the scrollbar, so it comes before drawing it.
+    const unsigned viewHeight = getSize().y > 2 * PADDING ? getSize().y - 2 * PADDING : 0;
+    const touch::ScrollView view =
+      touchScroller_.update(*getCtrl<ctrlScrollBar>(0), font->getHeight(), viewHeight, drawLines.size());
+
     if(showBackground_)
         draw3D(Rect(getDrawPos(), getSize()), tc_, false);
 
     Window::drawImpl();
 
-    unsigned numVisibleLines = std::min<unsigned>(maxNumVisibleLines, drawLines.size());
-
-    unsigned scrollbarPos = getCtrl<ctrlScrollBar>(0)->getScrollPos();
-    DrawPoint curPos = getDrawPos() + DrawPoint(PADDING, PADDING);
-    for(unsigned i = 0; i < numVisibleLines; ++i)
+    touch::ScrollClip clip(getTextArea());
+    DrawPoint curPos = getDrawPos() + DrawPoint(PADDING, PADDING - view.shift);
+    for(unsigned i = 0; i < view.numRows; ++i)
     {
-        font->draw(curPos, drawLines[i + scrollbarPos].str, format_, drawLines[i + scrollbarPos].color);
+        const Line& line = drawLines[view.firstRow + i];
+        font->draw(curPos, line.str, format_, line.color);
         curPos.y += font->getHeight();
     }
+}
+
+Rect ctrlMultiline::getTextArea() const
+{
+    const unsigned viewWidth = getSize().x > 2 * PADDING ? getSize().x - 2 * PADDING : 0;
+    const unsigned viewHeight = getSize().y > 2 * PADDING ? getSize().y - 2 * PADDING : 0;
+    return touch::alignTextArea(Rect(getDrawPos() + DrawPoint(PADDING, PADDING), Extent(viewWidth, viewHeight)),
+                                format_, font->getHeight());
 }
 
 void ctrlMultiline::recalcVisibleLines()
@@ -137,11 +149,22 @@ void ctrlMultiline::setScrollBarAllowed(bool allowed)
 
 bool ctrlMultiline::msgLeftDown(const MouseCoords& mc)
 {
+    auto* scrollbar = getCtrl<ctrlScrollBar>(0);
+    // Drag the content or the scrollbar track with a finger
+    if(touchScroller_.onDownInScrollBar(mc, *scrollbar)
+       || touchScroller_.onDownInContent(mc, *scrollbar,
+                                         touch::alignTextArea(getDrawRect(), format_, font->getHeight())))
+        return true;
     return getCtrl<Window>(0)->msgLeftDown(mc);
 }
 
 bool ctrlMultiline::msgLeftUp(const MouseCoords& mc)
 {
+    if(touchScroller_.endTracking(mc))
+    {
+        getCtrl<Window>(0)->msgLeftUp(MouseCoords(Position(-100000, -100000)));
+        return true;
+    }
     return getCtrl<Window>(0)->msgLeftUp(mc);
 }
 bool ctrlMultiline::msgWheelUp(const MouseCoords& mc)
@@ -170,6 +193,8 @@ bool ctrlMultiline::msgWheelDown(const MouseCoords& mc)
 
 bool ctrlMultiline::msgMouseMove(const MouseCoords& mc)
 {
+    if(touchScroller_.onMove(mc, *getCtrl<ctrlScrollBar>(0), font->getHeight()))
+        return true;
     return getCtrl<Window>(0)->msgMouseMove(mc);
 }
 

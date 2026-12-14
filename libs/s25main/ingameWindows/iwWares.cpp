@@ -17,6 +17,7 @@
 #include "controls/ctrlText.h"
 #include "iwHelp.h"
 #include "ogl/FontStyle.h"
+#include "touch/TouchUi.h"
 #include "world/GameWorld.h"
 #include "gameData/GoodConsts.h"
 #include "gameData/JobConsts.h"
@@ -67,7 +68,10 @@ static void addElement(ctrlGroup& page, const glFont* font, const DrawPoint btPo
 
     // Amount of the element
     const DrawPoint txtPos = btPos + DrawPoint(btSize.x, 40);
-    page.addText(600 + idOffset, txtPos, "", COLOR_YELLOW, FontStyle::RIGHT | FontStyle::BOTTOM, font);
+    ctrlText* amount =
+      page.addText(600 + idOffset, txtPos, "", COLOR_YELLOW, FontStyle::RIGHT | FontStyle::BOTTOM, font);
+    // In the skin of the touch UI the amounts are as large as in the enlarged classic window
+    touch::enableTextZoom(*amount);
 }
 
 iwWares::iwWares(unsigned id, const DrawPoint& pos, unsigned additionalYSpace, const std::string& title,

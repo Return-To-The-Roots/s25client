@@ -16,7 +16,11 @@ public:
     bool createScreen(const std::string& title, VideoMode newSize, DisplayMode displayMode) override;
     bool resizeScreen(VideoMode newSize, DisplayMode displayMode) override;
     void destroyScreen() override {}
-    bool swapBuffers() override { return true; }
+    bool swapBuffers() override
+    {
+        ++numSwaps_;
+        return true;
+    }
     bool messageLoop() override;
     unsigned long getTickCount() const override;
     OpenGL_Loader_Proc getLoaderFunction() const override;
@@ -49,6 +53,7 @@ public:
     Rect textInputArea_;
     int maxDisplayFramerate_ = 0;
     int displayFramerate_ = 0;
+    unsigned numSwaps_ = 0;
     bool keepScreenOn_ = false;
     bool keepRunningInBackground_ = false;
     bool defersSystemGestures_ = false;

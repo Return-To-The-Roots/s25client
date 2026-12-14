@@ -17,9 +17,11 @@
 #include "ogl/MusicItem.h"
 #include "ogl/glArchivItem_Bob.h"
 #include "ogl/glFont.h"
+#include "touch/TouchUi.h"
 #include "gameData/JobConsts.h"
 #include "gameData/NationConsts.h"
 #include "gameData/WorldDescription.h"
+#include <algorithm>
 #include <array>
 #include <cstdlib>
 #include <numeric>
@@ -335,24 +337,39 @@ void dskCredits::drawCredit()
                                     helpers::interpolate(0xFFu, 0u, elapsedPageTime - fadeoutStartTime, FADING_TIME) :
                                     helpers::interpolate(0u, 0xFFu, elapsedPageTime, FADING_TIME);
 
-    // draw text
-    LargeFont->draw(DrawPoint(40, 100), itCurEntry->title, FontStyle{}, setAlpha(COLOR_RED, transparency));
+    // Positions of the design; on a narrow touch screen the page is laid out for the screen
+    const touch::CreditsMetrics metrics = touch::getCreditsMetrics();
+    glFont* const titleFont =
+      (metrics.compact && static_cast<int>(LargeFont->getWidth(itCurEntry->title)) > metrics.right - metrics.titleX) ?
+        NormalFont :
+        LargeFont;
+    glFont* const lineFont = metrics.compact ? NormalFont : LargeFont;
 
-    std::array<unsigned, 2> columnToY = {{150, 150}};
+    // draw text
+    titleFont->draw(DrawPoint(metrics.titleX, metrics.titleY), itCurEntry->title, FontStyle{},
+                    setAlpha(COLOR_RED, transparency));
+
+    std::array<int, 2> columnToY = {{metrics.lineY, metrics.lineY}};
 
     for(const auto& line : itCurEntry->lines)
     {
-        LargeFont->draw(DrawPoint(60 + line.column * 350, columnToY[line.column]), line.line, FontStyle{},
-                        setAlpha(COLOR_YELLOW, transparency));
-        columnToY[line.column] += LargeFont->getHeight() + 5;
+        lineFont->draw(DrawPoint(metrics.columnX[line.column], columnToY[line.column]), line.line, FontStyle{},
+                       setAlpha(COLOR_YELLOW, transparency));
+        columnToY[line.column] += static_cast<int>(lineFont->getHeight()) + 5;
     }
 
-    LargeFont->draw(DrawPoint(40, columnToY[0] + 20), itCurEntry->lastLine, FontStyle{},
-                    setAlpha(COLOR_RED, transparency));
+    lineFont->draw(DrawPoint(metrics.titleX, columnToY[0] + 20), itCurEntry->lastLine, FontStyle{},
+                   setAlpha(COLOR_RED, transparency));
 
     if(itCurEntry->pic)
-        itCurEntry->pic->drawFull(DrawPoint(VIDEODRIVER.getRenderSize().x - 300, 70),
-                                  setAlpha(COLOR_WHITE, transparency));
+    {
+        const int textBottom = std::max(columnToY[0], columnToY[1])
+                               + (itCurEntry->lastLine.empty() ? 0 : 20 + static_cast<int>(lineFont->getHeight()));
+        const auto picturePos =
+          touch::placeCreditsPicture(metrics, VIDEODRIVER.getRenderSize(), textBottom, itCurEntry->pic->getSize());
+        if(picturePos)
+            itCurEntry->pic->drawFull(*picturePos, setAlpha(COLOR_WHITE, transparency));
+    }
 }
 
 template<typename T>

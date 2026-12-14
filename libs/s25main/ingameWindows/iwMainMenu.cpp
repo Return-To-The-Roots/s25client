@@ -25,14 +25,15 @@
 #include "iwTools.h"
 #include "iwTransport.h"
 #include "network/GameClient.h"
+#include "touch/TouchUi.h"
 #include "world/GameWorldBase.h"
 #include "world/GameWorldView.h"
 #include "world/GameWorldViewer.h"
 #include "gameData/const_gui_ids.h"
 
 iwMainMenu::iwMainMenu(GameWorldView& gwv, GameCommandFactory& gcFactory)
-    : IngameWindow(CGI_MAINSELECTION, IngameWindow::posLastOrCenter, Extent(190, 286), _("Main selection"),
-                   LOADER.getImageN("io", 5)),
+    : IngameWindow(CGI_MAINSELECTION, IngameWindow::posLastOrCenter, Extent(190, 286 + touch::mainMenuRowHeight(gwv)),
+                   _("Main selection"), LOADER.getImageN("io", 5)),
       gwv(gwv), gcFactory(gcFactory)
 {
     // Verteilung
@@ -67,19 +68,21 @@ iwMainMenu::iwMainMenu(GameWorldView& gwv, GameCommandFactory& gcFactory)
 
     // Baureihenfolge
     if(gwv.getWorld().getGGS().isEnabled(AddonId::CUSTOM_BUILD_SEQUENCE))
-        addImageButton(10, DrawPoint(12, 166), Extent(53, 44), TextureColor::Grey, LOADER.getImageN("io", 24),
-                       _("Building sequence"));
+        addImageButton(10, touch::mainMenuButtonPos(10, DrawPoint(12, 166)), Extent(53, 44), TextureColor::Grey,
+                       LOADER.getImageN("io", 24), _("Building sequence"));
 
     // Diplomatie (todo: besseres Bild suchen)
-    addImageButton(11, DrawPoint(68, 166), Extent(53, 44), TextureColor::Grey, LOADER.getImageN("io", 190),
-                   _("Diplomacy"));
+    addImageButton(11, touch::mainMenuButtonPos(11, DrawPoint(68, 166)), Extent(53, 44), TextureColor::Grey,
+                   LOADER.getImageN("io", 190), _("Diplomacy"));
 
     if(gwv.getWorld().getEconHandler())
     {
         // Economy Mode
-        addImageButton(12, DrawPoint(124, 166), Extent(53, 44), TextureColor::Grey, LOADER.getImageN("io", 196),
-                       _("Economic Progress"));
+        addImageButton(12, touch::mainMenuButtonPos(12, DrawPoint(124, 166)), Extent(53, 44), TextureColor::Grey,
+                       LOADER.getImageN("io", 196), _("Economic Progress"));
     }
+
+    touch::addMainMenuRow(*this, gwv);
 
 // AI-Debug
 #ifdef NDEBUG
@@ -89,14 +92,15 @@ iwMainMenu::iwMainMenu(GameWorldView& gwv, GameCommandFactory& gcFactory)
 #endif
     if(gwv.getViewer().getPlayer().isHost && enableAIDebug)
     {
-        auto* bt = static_cast<ctrlTextButton*>(addTextButton(13, DrawPoint(80, 210), Extent(0, 22), TextureColor::Grey,
-                                                              _("AI"), NormalFont, _("AI Debug Window")));
+        auto* bt = static_cast<ctrlTextButton*>(addTextButton(13, DrawPoint(80, 210 + touch::mainMenuRowHeight(gwv)),
+                                                              Extent(0, 22), TextureColor::Grey, _("AI"), NormalFont,
+                                                              _("AI Debug Window")));
         bt->resizeForMaxChars(bt->getText().size());
     }
 
     // Optionen
-    addImageButton(30, DrawPoint(12, 231), Extent(165, 32), TextureColor::Grey, LOADER.getImageN("io", 37),
-                   _("Options"));
+    addImageButton(30, DrawPoint(12, 231 + touch::mainMenuRowHeight(gwv)), Extent(165, 32), TextureColor::Grey,
+                   LOADER.getImageN("io", 37), _("Options"));
 }
 
 /**
@@ -194,5 +198,6 @@ void iwMainMenu::msgButtonClick(const unsigned ctrl_id)
             WINDOWMANAGER.toggleWindow(std::make_unique<iwOptionsWindow>(gwv.getSoundMgr()));
         }
         break;
+        default: touch::handleMainMenuButton(ctrl_id, gwv); break;
     }
 }

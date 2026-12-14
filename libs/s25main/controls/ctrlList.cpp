@@ -7,14 +7,20 @@
 #include "ctrlScrollBar.h"
 #include "driver/MouseCoords.h"
 #include "ogl/glFont.h"
+#include "touch/TouchUi.h"
 
 ctrlList::ctrlList(Window* parent, unsigned id, const DrawPoint& pos, const Extent& size, TextureColor tc,
                    const glFont* font)
     : Window(parent, id, pos, elMax(size, Extent(22, 4))), tc(tc), font(font)
 {
-    pagesize = (getSize().y - 4) / font->getHeight();
+    pagesize = (getSize().y - 4) / getRowHeight();
 
     addScrollBar(0, DrawPoint(getSize().x - 20, 0), Extent(20, getSize().y), 20, tc, pagesize);
+}
+
+unsigned ctrlList::getRowHeight() const
+{
+    return touch::rowHeight(font->getHeight());
 }
 
 ctrlList::~ctrlList()
@@ -36,6 +42,12 @@ bool ctrlList::msgMouseMove(const MouseCoords& mc)
 {
     auto* scrollbar = getCtrl<ctrlScrollBar>(0);
 
+    if(touchScroller_.onMove(mc, *scrollbar, getRowHeight()))
+    {
+        mouseover_.reset();
+        return true;
+    }
+
     mouseover_ = getItemFromPos(mc.pos);
     // Wenn Maus in der Liste
     if(mouseover_)
@@ -54,14 +66,21 @@ bool ctrlList::msgMouseMove(const MouseCoords& mc)
 bool ctrlList::msgLeftDown(const MouseCoords& mc)
 {
     auto* scrollbar = getCtrl<ctrlScrollBar>(0);
+    if(touchScroller_.onDownInScrollBar(mc, *scrollbar))
+        return true;
 
     const auto itemIdx = getItemFromPos(mc.pos);
     if(itemIdx)
     {
         tooltip_.hideTooltip();
-        setSelection(*itemIdx);
+        // A finger may start scrolling, so select only when it is lifted again
+        if(!touchScroller_.onDown(mc, *scrollbar) && !touch::isFinger(mc))
+            setSelection(*itemIdx);
         return true;
     }
+    // A finger on the free area of the list scrolls it as well instead of moving the window
+    if(touchScroller_.onDownInArea(mc, *scrollbar, getListDrawArea()))
+        return true;
 
     // Für die Scrollbar weiterleiten
     return scrollbar->msgLeftDown(mc);
@@ -87,11 +106,27 @@ bool ctrlList::msgLeftUp(const MouseCoords& mc)
 {
     auto* scrollbar = getCtrl<ctrlScrollBar>(0);
 
+    const bool touchTapped = touchScroller_.onUp(mc);
+    if(touchTapped)
+    {
+        if(const auto itemIdx = getItemFromPos(mc.pos))
+        {
+            setSelection(*itemIdx);
+            if(chooseOnTap_ && getParent())
+                getParent()->msgListChooseItem(getID(), *itemIdx);
+        }
+    } else if(touchScroller_.wasConsumed())
+    {
+        scrollbar->msgLeftUp(mc);
+        return true;
+    }
+
     // Wenn Maus in der Liste
     if(isPointInRect(mc.pos, getListDrawArea()))
     {
+        scrollbar->msgLeftUp(mc);
         // Doppelklick? Dann noch einen extra Eventhandler aufrufen
-        if(mc.dbl_click && getParent() && selection_)
+        if(mc.dbl_click && (!touch::isFinger(mc) || touchTapped) && getParent() && selection_)
             getParent()->msgListChooseItem(getID(), *selection_);
 
         return true;
@@ -132,28 +167,32 @@ void ctrlList::drawImpl()
     if(lines.empty())
         return;
 
+    // The rows scroll pixel by pixel on touch devices: some of them are cut off by the area of the list. This moves the
+    // scrollbar, so it comes before drawing it.
+    const touch::ScrollView view =
+      touchScroller_.update(*getCtrl<ctrlScrollBar>(0), getRowHeight(), getFullDrawArea().getSize().y, lines.size());
+
     // Box malen
     draw3D(Rect(getDrawPos(), getSize()), tc, false);
 
     // Scrolleiste zeichnen
     Window::drawImpl();
 
-    // Wieviele Linien anzeigen?
-    const unsigned showLines = (pagesize > lines.size() ? unsigned(lines.size()) : pagesize);
-
-    const unsigned scrollbarPos = getCtrl<ctrlScrollBar>(0)->getScrollPos();
-    DrawPoint curPos = getDrawPos() + DrawPoint(2, 2);
+    const Rect listArea = getListDrawArea();
+    touch::ScrollClip clip(Rect(listArea.getOrigin(), Extent(listArea.getSize().x, getFullDrawArea().getSize().y)));
+    DrawPoint curPos = getDrawPos() + DrawPoint(2, 2 - view.shift);
     // Listeneinträge zeichnen
-    for(unsigned i = 0; i < showLines; ++i)
+    for(unsigned i = 0; i < view.numRows; ++i)
     {
+        const unsigned row = view.firstRow + i;
         // Schwarze Markierung, wenn die Maus drauf ist
-        if(i + scrollbarPos == mouseover_)
-            drawRectangle(Rect(curPos, Extent(getSize().x - 22, font->getHeight())), 0x80000000);
+        if(row == mouseover_)
+            drawRectangle(Rect(curPos, Extent(getSize().x - 22, getRowHeight())), 0x80000000);
 
         // Text an sich
-        font->draw(curPos, lines[i + scrollbarPos], FontStyle{},
-                   (selection_ == i + scrollbarPos ? 0xFFFFAA00 : COLOR_YELLOW), getSize().x - 22);
-        curPos.y += font->getHeight();
+        font->draw(curPos + DrawPoint(0, (getRowHeight() - font->getHeight()) / 2), lines[row], FontStyle{},
+                   (selection_ == row ? 0xFFFFAA00 : COLOR_YELLOW), getSize().x - 22);
+        curPos.y += getRowHeight();
     }
 }
 
@@ -197,7 +236,7 @@ void ctrlList::resize(const Extent& newSize)
     scrollbar->setPos(DrawPoint(newSize.x - 20, 0));
     scrollbar->resize(Extent(20, newSize.y));
 
-    pagesize = (newSize.y - 4) / font->getHeight();
+    pagesize = (newSize.y - 4) / getRowHeight();
 
     scrollbar->setPageSize(pagesize);
 
@@ -260,8 +299,11 @@ std::optional<unsigned> ctrlList::getItemFromPos(const Position& pos) const
     const Rect listDrawArea = getListDrawArea();
     if(!isPointInRect(pos, listDrawArea))
         return std::nullopt;
-    const unsigned itemIdx =
-      (pos.y - listDrawArea.getOrigin().y) / font->getHeight() + getCtrl<ctrlScrollBar>(0)->getScrollPos();
+    // Rows are drawn shifted by some pixels while scrolling (touch devices)
+    const int rowPos = (pos.y - listDrawArea.getOrigin().y + touchScroller_.getShift());
+    if(rowPos < 0)
+        return std::nullopt;
+    const unsigned itemIdx = static_cast<unsigned>(rowPos) / getRowHeight() + getCtrl<ctrlScrollBar>(0)->getScrollPos();
     if(itemIdx >= getNumLines())
         return std::nullopt;
     return itemIdx;

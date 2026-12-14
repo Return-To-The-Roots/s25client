@@ -54,7 +54,8 @@ iwDistribution::iwDistribution(const GameWorldViewer& gwv, GameCommandFactory& g
             unsigned txtId = group.entries.size() + curId;
             tabGrp->addText(txtId, txtPos, std::get<0>(entry), COLOR_YELLOW, FontStyle::CENTER | FontStyle::BOTTOM,
                             SmallFont);
-            tabGrp->addProgress(curId++, progPos, progSize, TextureColor::Grey, 139, 138, 10);
+            tabGrp->addProgress(curId++, progPos, progSize, TextureColor::Grey, 139, 138, 10)
+              ->setCaption(std::get<0>(entry));
             txtPos.y = progPos.y += progSize.y * 2;
         }
     }

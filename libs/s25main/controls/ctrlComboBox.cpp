@@ -11,6 +11,8 @@
 #include "ogl/FontStyle.h"
 #include "ogl/SoundEffectItem.h"
 #include "ogl/glFont.h"
+#include "touch/TouchUi.h"
+#include <algorithm>
 
 ctrlComboBox::ctrlComboBox(Window* parent, unsigned id, const DrawPoint& pos, const Extent& size, TextureColor tc,
                            const glFont* font, unsigned short max_list_height, bool readonly)
@@ -44,8 +46,9 @@ void ctrlComboBox::resize(const Extent& newSize)
     for(unsigned i = 0; i < list->getNumLines(); ++i)
     {
         // zu große geworden?
-        listSize.y += font->getHeight();
+        listSize.y += list->getRowHeight();
         unsigned short scaledMaxHeight = scaleIf(Extent(0, max_list_height)).y;
+        scaledMaxHeight = touch::comboListMaxHeight(scaledMaxHeight, list->getRowHeight(), font->getHeight());
 
         if(listSize.y > scaledMaxHeight)
         {
@@ -54,12 +57,16 @@ void ctrlComboBox::resize(const Extent& newSize)
                 return;
 
             // Höhe um eins erniedrigen, damits wieder kleiner ist als die maximale
-            listSize.y -= font->getHeight();
+            listSize.y -= list->getRowHeight();
             break;
         }
     }
 
-    list->setPos(DrawPoint(0, newSize.y));
+    // On touch devices the list is kept on the screen: it may open above the box and scrolls if it does not fit
+    const touch::ComboListPlace place = touch::placeComboList(listSize.y, list->getRowHeight(), getDrawPos().y,
+                                                              getDrawPos().y + static_cast<int>(newSize.y));
+    listSize.y = place.height;
+    list->setPos(DrawPoint(0, place.above ? -static_cast<int>(listSize.y) : static_cast<int>(newSize.y)));
     list->resize(listSize);
 }
 
@@ -170,7 +177,10 @@ bool ctrlComboBox::msgWheelDown(const MouseCoords& mc)
 Rect ctrlComboBox::getFullDrawRect(const ctrlList* list)
 {
     Rect myRect = getDrawRect();
-    myRect.bottom = list->getDrawRect().bottom;
+    const Rect listRect = list->getDrawRect();
+    // The list opens above the box on touch devices if there is no space below
+    myRect.top = std::min(myRect.top, listRect.top);
+    myRect.bottom = std::max(myRect.bottom, listRect.bottom);
     return myRect;
 }
 
@@ -239,6 +249,9 @@ void ctrlComboBox::showList(bool show)
     if(list->isVisible() == show)
         return;
 
+    // Update the list height for the current position (larger rows on touch devices depend on the space below)
+    if(show && touch::enabled)
+        resize(getSize());
     // list field
     list->setVisible(show);
     // Arrow button

@@ -11,6 +11,7 @@
 #include "controls/ctrlText.h"
 #include "iwHelp.h"
 #include "ogl/FontStyle.h"
+#include "touch/TouchUi.h"
 #include "gameData/const_gui_ids.h"
 
 // Farben für die einzelnen Balken
@@ -152,6 +153,9 @@ void iwMerchandiseStatistics::drawContent()
 // TODO
 void iwMerchandiseStatistics::drawStatistic()
 {
+    // The window may have the skin of the touch UI: what is drawn with the coordinates of the classic window is scaled
+    touch::SkinDrawScope scope(*this);
+    const unsigned lineWidth = touch::skinLength(*this, 2);
     // Ein paar benötigte Werte...
     const int sizeX = 180;
     const int sizeY = 80;
@@ -199,7 +203,7 @@ void iwMerchandiseStatistics::drawStatistic()
                              / max;
             if(i != 0)
             {
-                drawLine(drawPos, previous, 2, BarColors[it - 1]);
+                drawLine(drawPos, previous, lineWidth, BarColors[it - 1]);
             }
             previous = drawPos;
         }
@@ -209,6 +213,7 @@ void iwMerchandiseStatistics::drawStatistic()
 // Lustige bunte Kästchen über den Buttons malen
 void iwMerchandiseStatistics::drawRectangles()
 {
+    touch::SkinDrawScope scope(*this);
     const Extent size(30, 4);
     const DrawPoint step(31, 35);
 
@@ -229,6 +234,8 @@ void iwMerchandiseStatistics::drawRectangles()
 
 void iwMerchandiseStatistics::drawAxis()
 {
+    touch::SkinDrawScope scope(*this);
+    const unsigned lineWidth = touch::skinLength(*this, 1);
     // Ein paar benötigte Werte...
     const int sizeX = 180;
     const int sizeY = 80;
@@ -237,19 +244,21 @@ void iwMerchandiseStatistics::drawAxis()
 
     // X-Achse, horizontal, war irgendwie zu lang links :S
     drawLine(topLeft + DrawPoint(6, sizeY + 2), // bisschen tiefer, damit man nulllinien noch sieht
-             topLeft + DrawPoint(sizeX, sizeY + 1), 1, makeColor(255, 88, 44, 16));
+             topLeft + DrawPoint(sizeX, sizeY + 1), lineWidth, makeColor(255, 88, 44, 16));
 
     // Y-Achse, vertikal
-    drawLine(topLeft + DrawPoint(sizeX, 0), topLeft + DrawPoint(sizeX, sizeY + 5), 1, makeColor(255, 88, 44, 16));
+    drawLine(topLeft + DrawPoint(sizeX, 0), topLeft + DrawPoint(sizeX, sizeY + 5), lineWidth,
+             makeColor(255, 88, 44, 16));
 
     // Striche an der Y-Achse
-    drawLine(topLeft + DrawPoint(sizeX - 3, 0), topLeft + DrawPoint(sizeX + 4, 0), 1, makeColor(255, 88, 44, 16));
-    drawLine(topLeft + DrawPoint(sizeX - 3, sizeY / 2), topLeft + DrawPoint(sizeX + 4, sizeY / 2), 1,
+    drawLine(topLeft + DrawPoint(sizeX - 3, 0), topLeft + DrawPoint(sizeX + 4, 0), lineWidth,
+             makeColor(255, 88, 44, 16));
+    drawLine(topLeft + DrawPoint(sizeX - 3, sizeY / 2), topLeft + DrawPoint(sizeX + 4, sizeY / 2), lineWidth,
              makeColor(255, 88, 44, 16));
 
     // Striche an der X-Achse + Beschriftung
     // Zunächst die 0, die haben alle
-    timeAnnotations[6]->setPos(topLeftRel + DrawPoint(180, sizeY + 6));
+    timeAnnotations[6]->setPos(touch::skinPos(*this, topLeftRel + DrawPoint(180, sizeY + 6)));
     timeAnnotations[6]->setText("0");
     timeAnnotations[6]->setVisible(true);
 
@@ -257,37 +266,37 @@ void iwMerchandiseStatistics::drawAxis()
     {
         case StatisticTime::T15Minutes:
             // -15
-            drawLine(topLeft + DrawPoint(6, sizeY + 2), topLeft + DrawPoint(6, sizeY + 4), 1,
+            drawLine(topLeft + DrawPoint(6, sizeY + 2), topLeft + DrawPoint(6, sizeY + 4), lineWidth,
                      makeColor(255, 88, 44, 16));
-            timeAnnotations[0]->setPos(topLeftRel + DrawPoint(6, sizeY + 6));
+            timeAnnotations[0]->setPos(touch::skinPos(*this, topLeftRel + DrawPoint(6, sizeY + 6)));
             timeAnnotations[0]->setText("-15");
             timeAnnotations[0]->setVisible(true);
 
             // -12
-            drawLine(topLeft + DrawPoint(40, sizeY + 2), topLeft + DrawPoint(40, sizeY + 4), 1,
+            drawLine(topLeft + DrawPoint(40, sizeY + 2), topLeft + DrawPoint(40, sizeY + 4), lineWidth,
                      makeColor(255, 88, 44, 16));
-            timeAnnotations[1]->setPos(topLeftRel + DrawPoint(40, sizeY + 6));
+            timeAnnotations[1]->setPos(touch::skinPos(*this, topLeftRel + DrawPoint(40, sizeY + 6)));
             timeAnnotations[1]->setText("-12");
             timeAnnotations[1]->setVisible(true);
 
             // -9
-            drawLine(topLeft + DrawPoint(75, sizeY + 2), topLeft + DrawPoint(75, sizeY + 4), 1,
+            drawLine(topLeft + DrawPoint(75, sizeY + 2), topLeft + DrawPoint(75, sizeY + 4), lineWidth,
                      makeColor(255, 88, 44, 16));
-            timeAnnotations[2]->setPos(topLeftRel + DrawPoint(75, sizeY + 6));
+            timeAnnotations[2]->setPos(touch::skinPos(*this, topLeftRel + DrawPoint(75, sizeY + 6)));
             timeAnnotations[2]->setText("-9");
             timeAnnotations[2]->setVisible(true);
 
             // -6
-            drawLine(topLeft + DrawPoint(110, sizeY + 2), topLeft + DrawPoint(110, sizeY + 4), 1,
+            drawLine(topLeft + DrawPoint(110, sizeY + 2), topLeft + DrawPoint(110, sizeY + 4), lineWidth,
                      makeColor(255, 88, 44, 16));
-            timeAnnotations[3]->setPos(topLeftRel + DrawPoint(110, sizeY + 6));
+            timeAnnotations[3]->setPos(touch::skinPos(*this, topLeftRel + DrawPoint(110, sizeY + 6)));
             timeAnnotations[3]->setText("-6");
             timeAnnotations[3]->setVisible(true);
 
             // -3
-            drawLine(topLeft + DrawPoint(145, sizeY + 2), topLeft + DrawPoint(145, sizeY + 4), 1,
+            drawLine(topLeft + DrawPoint(145, sizeY + 2), topLeft + DrawPoint(145, sizeY + 4), lineWidth,
                      makeColor(255, 88, 44, 16));
-            timeAnnotations[4]->setPos(topLeftRel + DrawPoint(145, sizeY + 6));
+            timeAnnotations[4]->setPos(touch::skinPos(*this, topLeftRel + DrawPoint(145, sizeY + 6)));
             timeAnnotations[4]->setText("-3");
             timeAnnotations[4]->setVisible(true);
 
@@ -295,73 +304,73 @@ void iwMerchandiseStatistics::drawAxis()
             break;
         case StatisticTime::T1Hour:
             // -60
-            drawLine(topLeft + DrawPoint(6, sizeY + 2), topLeft + DrawPoint(6, sizeY + 4), 1,
+            drawLine(topLeft + DrawPoint(6, sizeY + 2), topLeft + DrawPoint(6, sizeY + 4), lineWidth,
                      makeColor(255, 88, 44, 16));
-            timeAnnotations[0]->setPos(topLeftRel + DrawPoint(6, sizeY + 6));
+            timeAnnotations[0]->setPos(touch::skinPos(*this, topLeftRel + DrawPoint(6, sizeY + 6)));
             timeAnnotations[0]->setText("-60");
             timeAnnotations[0]->setVisible(true);
 
             // -50
-            drawLine(topLeft + DrawPoint(35, sizeY + 2), topLeft + DrawPoint(35, sizeY + 4), 1,
+            drawLine(topLeft + DrawPoint(35, sizeY + 2), topLeft + DrawPoint(35, sizeY + 4), lineWidth,
                      makeColor(255, 88, 44, 16));
-            timeAnnotations[1]->setPos(topLeftRel + DrawPoint(35, sizeY + 6));
+            timeAnnotations[1]->setPos(touch::skinPos(*this, topLeftRel + DrawPoint(35, sizeY + 6)));
             timeAnnotations[1]->setText("-50");
             timeAnnotations[1]->setVisible(true);
 
             // -40
-            drawLine(topLeft + DrawPoint(64, sizeY + 2), topLeft + DrawPoint(64, sizeY + 4), 1,
+            drawLine(topLeft + DrawPoint(64, sizeY + 2), topLeft + DrawPoint(64, sizeY + 4), lineWidth,
                      makeColor(255, 88, 44, 16));
-            timeAnnotations[2]->setPos(topLeftRel + DrawPoint(64, sizeY + 6));
+            timeAnnotations[2]->setPos(touch::skinPos(*this, topLeftRel + DrawPoint(64, sizeY + 6)));
             timeAnnotations[2]->setText("-40");
             timeAnnotations[2]->setVisible(true);
 
             // -30
-            drawLine(topLeft + DrawPoint(93, sizeY + 2), topLeft + DrawPoint(93, sizeY + 4), 1,
+            drawLine(topLeft + DrawPoint(93, sizeY + 2), topLeft + DrawPoint(93, sizeY + 4), lineWidth,
                      makeColor(255, 88, 44, 16));
-            timeAnnotations[3]->setPos(topLeftRel + DrawPoint(93, sizeY + 6));
+            timeAnnotations[3]->setPos(touch::skinPos(*this, topLeftRel + DrawPoint(93, sizeY + 6)));
             timeAnnotations[3]->setText("-30");
             timeAnnotations[3]->setVisible(true);
 
             // -20
-            drawLine(topLeft + DrawPoint(122, sizeY + 2), topLeft + DrawPoint(122, sizeY + 4), 1,
+            drawLine(topLeft + DrawPoint(122, sizeY + 2), topLeft + DrawPoint(122, sizeY + 4), lineWidth,
                      makeColor(255, 88, 44, 16));
-            timeAnnotations[4]->setPos(topLeftRel + DrawPoint(122, sizeY + 6));
+            timeAnnotations[4]->setPos(touch::skinPos(*this, topLeftRel + DrawPoint(122, sizeY + 6)));
             timeAnnotations[4]->setText("-20");
             timeAnnotations[4]->setVisible(true);
 
             // -10
-            drawLine(topLeft + DrawPoint(151, sizeY + 2), topLeft + DrawPoint(151, sizeY + 4), 1,
+            drawLine(topLeft + DrawPoint(151, sizeY + 2), topLeft + DrawPoint(151, sizeY + 4), lineWidth,
                      makeColor(255, 88, 44, 16));
-            timeAnnotations[5]->setPos(topLeftRel + DrawPoint(151, sizeY + 6));
+            timeAnnotations[5]->setPos(touch::skinPos(*this, topLeftRel + DrawPoint(151, sizeY + 6)));
             timeAnnotations[5]->setText("-10");
             timeAnnotations[5]->setVisible(true);
             break;
         case StatisticTime::T4Hours:
             // -240
-            drawLine(topLeft + DrawPoint(6, sizeY + 2), topLeft + DrawPoint(6, sizeY + 4), 1,
+            drawLine(topLeft + DrawPoint(6, sizeY + 2), topLeft + DrawPoint(6, sizeY + 4), lineWidth,
                      makeColor(255, 88, 44, 16));
-            timeAnnotations[0]->setPos(topLeftRel + DrawPoint(6, sizeY + 6));
+            timeAnnotations[0]->setPos(touch::skinPos(*this, topLeftRel + DrawPoint(6, sizeY + 6)));
             timeAnnotations[0]->setText("-240");
             timeAnnotations[0]->setVisible(true);
 
             // -180
-            drawLine(topLeft + DrawPoint(49, sizeY + 2), topLeft + DrawPoint(49, sizeY + 4), 1,
+            drawLine(topLeft + DrawPoint(49, sizeY + 2), topLeft + DrawPoint(49, sizeY + 4), lineWidth,
                      makeColor(255, 88, 44, 16));
-            timeAnnotations[1]->setPos(topLeftRel + DrawPoint(49, sizeY + 6));
+            timeAnnotations[1]->setPos(touch::skinPos(*this, topLeftRel + DrawPoint(49, sizeY + 6)));
             timeAnnotations[1]->setText("-180");
             timeAnnotations[1]->setVisible(true);
 
             // -120
-            drawLine(topLeft + DrawPoint(93, sizeY + 2), topLeft + DrawPoint(93, sizeY + 4), 1,
+            drawLine(topLeft + DrawPoint(93, sizeY + 2), topLeft + DrawPoint(93, sizeY + 4), lineWidth,
                      makeColor(255, 88, 44, 16));
-            timeAnnotations[2]->setPos(topLeftRel + DrawPoint(93, sizeY + 6));
+            timeAnnotations[2]->setPos(touch::skinPos(*this, topLeftRel + DrawPoint(93, sizeY + 6)));
             timeAnnotations[2]->setText("-120");
             timeAnnotations[2]->setVisible(true);
 
             // -60
-            drawLine(topLeft + DrawPoint(136, sizeY + 2), topLeft + DrawPoint(136, sizeY + 4), 1,
+            drawLine(topLeft + DrawPoint(136, sizeY + 2), topLeft + DrawPoint(136, sizeY + 4), lineWidth,
                      makeColor(255, 88, 44, 16));
-            timeAnnotations[3]->setPos(topLeftRel + DrawPoint(136, sizeY + 6));
+            timeAnnotations[3]->setPos(touch::skinPos(*this, topLeftRel + DrawPoint(136, sizeY + 6)));
             timeAnnotations[3]->setText("-60");
             timeAnnotations[3]->setVisible(true);
 
@@ -370,30 +379,30 @@ void iwMerchandiseStatistics::drawAxis()
             break;
         case StatisticTime::T16Hours:
             // -960
-            drawLine(topLeft + DrawPoint(6, sizeY + 2), topLeft + DrawPoint(6, sizeY + 4), 1,
+            drawLine(topLeft + DrawPoint(6, sizeY + 2), topLeft + DrawPoint(6, sizeY + 4), lineWidth,
                      makeColor(255, 88, 44, 16));
-            timeAnnotations[0]->setPos(topLeftRel + DrawPoint(6, sizeY + 6));
+            timeAnnotations[0]->setPos(touch::skinPos(*this, topLeftRel + DrawPoint(6, sizeY + 6)));
             timeAnnotations[0]->setText("-960");
             timeAnnotations[0]->setVisible(true);
 
             // -720
-            drawLine(topLeft + DrawPoint(49, sizeY + 2), topLeft + DrawPoint(49, sizeY + 4), 1,
+            drawLine(topLeft + DrawPoint(49, sizeY + 2), topLeft + DrawPoint(49, sizeY + 4), lineWidth,
                      makeColor(255, 88, 44, 16));
-            timeAnnotations[1]->setPos(topLeftRel + DrawPoint(49, sizeY + 6));
+            timeAnnotations[1]->setPos(touch::skinPos(*this, topLeftRel + DrawPoint(49, sizeY + 6)));
             timeAnnotations[1]->setText("-720");
             timeAnnotations[1]->setVisible(true);
 
             // -480
-            drawLine(topLeft + DrawPoint(93, sizeY + 2), topLeft + DrawPoint(93, sizeY + 4), 1,
+            drawLine(topLeft + DrawPoint(93, sizeY + 2), topLeft + DrawPoint(93, sizeY + 4), lineWidth,
                      makeColor(255, 88, 44, 16));
-            timeAnnotations[2]->setPos(topLeftRel + DrawPoint(93, sizeY + 6));
+            timeAnnotations[2]->setPos(touch::skinPos(*this, topLeftRel + DrawPoint(93, sizeY + 6)));
             timeAnnotations[2]->setText("-480");
             timeAnnotations[2]->setVisible(true);
 
             // -240
-            drawLine(topLeft + DrawPoint(136, sizeY + 2), topLeft + DrawPoint(136, sizeY + 4), 1,
+            drawLine(topLeft + DrawPoint(136, sizeY + 2), topLeft + DrawPoint(136, sizeY + 4), lineWidth,
                      makeColor(255, 88, 44, 16));
-            timeAnnotations[3]->setPos(topLeftRel + DrawPoint(136, sizeY + 6));
+            timeAnnotations[3]->setPos(touch::skinPos(*this, topLeftRel + DrawPoint(136, sizeY + 6)));
             timeAnnotations[3]->setText("-240");
             timeAnnotations[3]->setVisible(true);
 

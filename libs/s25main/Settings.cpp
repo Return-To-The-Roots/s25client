@@ -15,6 +15,7 @@
 #include "helpers/MaxEnumValue.h"
 #include "helpers/strUtils.h"
 #include "languages.h"
+#include "touch/TouchUi.h"
 #include "gameData/PortraitConsts.h"
 #include "gameData/const_gui_ids.h"
 #include "libsiedler2/ArchivItem_Ini.h"
@@ -24,6 +25,7 @@
 #include "s25util/System.h"
 #include "s25util/error.h"
 #include <boost/filesystem/operations.hpp>
+#include <boost/predef/os.h>
 
 namespace {
 #ifdef __ANDROID__
@@ -138,7 +140,10 @@ void Settings::loadDefaults()
     // lobby
     // {
 
-    lobby.name = System::getUserName();
+    if(touch::isTouchDevice())
+        lobby.name.clear();
+    else
+        lobby.name = System::getUserName();
     lobby.portraitIndex = 0;
     lobby.password.clear();
     lobby.savePassword = false;
@@ -264,6 +269,9 @@ void Settings::load()
         video.vbo = iniVideo->getBoolValue("vbo");
         video.sharedTextures = iniVideo->getBoolValue("shared_textures");
         video.guiScale = iniVideo->getValue("gui_scale", 0);
+        // No choice on the platform: always the automatic scale
+        if(!platform::choosesGuiScale)
+            video.guiScale = 0;
         // };
 
         if(video.fullscreenSize.width == 0 || video.fullscreenSize.height == 0 || video.windowedSize.width == 0
@@ -301,7 +309,16 @@ void Settings::load()
         lobby.savePassword = iniLobby->getBoolValue("save_password");
         // }
 
-        if(lobby.name.empty())
+        const std::string iniPassword = lobby.password;
+        touch::loadLobbyCredentials(lobby.name, lobby.password);
+        if(touch::isTouchDevice() && lobby.password == "md5:d41d8cd98f00b204e9800998ecf8427e")
+            lobby.password.clear();
+        if(!lobby.savePassword)
+            lobby.password.clear();
+        else if(!iniPassword.empty() && iniPassword == lobby.password)
+            touch::saveLobbyCredentials(lobby.name, lobby.password, true);
+
+        if(lobby.name.empty() && !touch::isTouchDevice())
             lobby.name = System::getUserName();
 
         if(lobby.portraitIndex >= Portraits.size())
@@ -371,6 +388,11 @@ void Settings::load()
         s25util::warning(std::string("Could not use settings from \"") + settingsPath.string()
                          + "\", using default values. Reason: " + e.what());
         loadDefaults();
+        touch::loadLobbyCredentials(lobby.name, lobby.password);
+        if(touch::isTouchDevice() && lobby.password == "md5:d41d8cd98f00b204e9800998ecf8427e")
+            lobby.password.clear();
+        if(!lobby.password.empty())
+            lobby.savePassword = true;
         save();
     }
 }
@@ -492,9 +514,11 @@ void Settings::save()
 
     // lobby
     // {
+    const std::string persistedPw = lobby.savePassword ? lobby.password : std::string();
+    const bool pwStoredInKeychain = touch::saveLobbyCredentials(lobby.name, persistedPw, lobby.savePassword);
     iniLobby->setValue("name", lobby.name);
     iniLobby->setValue("portrait_index", lobby.portraitIndex);
-    iniLobby->setValue("password", lobby.password);
+    iniLobby->setValue("password", pwStoredInKeychain ? std::string() : persistedPw);
     iniLobby->setValue("save_password", lobby.savePassword);
     // }
 

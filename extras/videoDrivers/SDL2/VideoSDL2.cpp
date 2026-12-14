@@ -545,6 +545,7 @@ bool VideoSDL2::messageLoop()
             }
             case SDL_MOUSEBUTTONDOWN:
                 mouse_xy.pos = windowToView(Position(ev.button.x, ev.button.y));
+                mouse_xy.timestamp.reset();
 
                 switch(ev.button.button)
                 {
@@ -566,6 +567,7 @@ bool VideoSDL2::messageLoop()
                 break;
             case SDL_MOUSEBUTTONUP:
                 mouse_xy.pos = windowToView(Position(ev.button.x, ev.button.y));
+                mouse_xy.timestamp.reset();
 
                 switch(ev.button.button)
                 {
@@ -603,6 +605,7 @@ bool VideoSDL2::messageLoop()
                 if(newPos != mouse_xy.pos)
                 {
                     mouse_xy.pos = newPos;
+                    mouse_xy.timestamp.reset();
                     CallBack->msgMouseMove(mouse_xy);
                 }
             }
@@ -610,6 +613,10 @@ bool VideoSDL2::messageLoop()
             case SDL_FINGERDOWN:
             {
                 mouse_xy.pos = fingerToView(ev.tfinger);
+                mouse_xy.timestamp = ev.tfinger.timestamp;
+#ifdef RTTR_TOUCH_UI
+                pinch_.fingerDown(ev.tfinger.fingerId, touch::getFingerPos(ev.tfinger, getWindowSize()));
+#endif
                 mouse_xy.ldown = true;
                 mouse_xy.num_tfingers++;
                 CallBack->msgLeftDown(mouse_xy);
@@ -618,13 +625,32 @@ bool VideoSDL2::messageLoop()
             case SDL_FINGERUP:
             {
                 mouse_xy.pos = fingerToView(ev.tfinger);
+                mouse_xy.timestamp = ev.tfinger.timestamp;
                 mouse_xy.ldown = false;
                 CallBack->msgLeftUp(mouse_xy);
                 mouse_xy.num_tfingers--; // Dirty way to count leftUp as touch event without extra isTouch bool
+#ifdef RTTR_TOUCH_UI
+                pinch_.fingerUp(ev.tfinger.fingerId);
+#endif
                 break;
             }
             case SDL_FINGERMOTION:
             {
+                mouse_xy.timestamp = ev.tfinger.timestamp;
+#ifdef RTTR_TOUCH_UI
+                if(pinch_.fingerMotion(ev.tfinger.fingerId, touch::getFingerPos(ev.tfinger, getWindowSize())))
+                {
+                    // Moving the center between the fingers drags the map (first), zooming happens at the center
+                    mouse_xy.pos = windowToView(Position(pinch_.getCenter()));
+                    CallBack->msgMouseMove(mouse_xy);
+                    int steps = pinch_.takeZoomSteps();
+                    for(; steps > 0; --steps)
+                        CallBack->msgWheelUp(mouse_xy);
+                    for(; steps < 0; ++steps)
+                        CallBack->msgWheelDown(mouse_xy);
+                    break;
+                }
+#endif
                 const auto newPos = fingerToView(ev.tfinger);
 
                 if(newPos != mouse_xy.pos)
@@ -634,6 +660,7 @@ bool VideoSDL2::messageLoop()
                 }
                 break;
             }
+#ifndef RTTR_TOUCH_UI
             case SDL_MULTIGESTURE:
             {
                 if(std::fabs(ev.mgesture.dDist) > 0.001)
@@ -645,6 +672,7 @@ bool VideoSDL2::messageLoop()
                 }
                 break;
             }
+#endif
         }
     }
 
@@ -673,9 +701,13 @@ Position VideoSDL2::viewToWindow(Position viewPos) const
 
 Position VideoSDL2::fingerToView(const SDL_TouchFingerEvent& ev) const
 {
+#ifdef RTTR_TOUCH_UI
+    return windowToView(Position(touch::getFingerPos(ev, getWindowSize())));
+#else
     const VideoMode wnSize = getWindowSize();
     return getGuiScale().screenToView(
       Position(static_cast<int>(ev.x * wnSize.width), static_cast<int>(ev.y * wnSize.height)));
+#endif
 }
 
 unsigned long VideoSDL2::getTickCount() const

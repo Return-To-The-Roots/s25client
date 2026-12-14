@@ -7,6 +7,9 @@
 #include "driver/VideoDriver.h"
 #include <SDL.h>
 #include <optional>
+#ifdef RTTR_TOUCH_UI
+#    include "TouchPinch.h"
+#endif
 
 class VideoDriverLoaderInterface;
 struct VideoMode;
@@ -88,5 +91,8 @@ private:
 #ifdef __IPHONEOS__
     int pendingSwapsBeforeShow_ = -1;
     std::optional<SDL_Rect> lastTextInputRect_;
+#endif
+#ifdef RTTR_TOUCH_UI
+    touch::TouchPinch pinch_;
 #endif
 };

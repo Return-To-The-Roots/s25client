@@ -7,7 +7,10 @@
 #include "Settings.h"
 #include "controls/ctrlImageButton.h"
 #include "controls/ctrlIngameMinimap.h"
+#include "drivers/ScreenResizeEvent.h"
+#include "drivers/VideoDriverWrapper.h"
 #include "helpers/containerUtils.h"
+#include "touch/TouchUi.h"
 #include "gameData/const_gui_ids.h"
 #include "s25util/error.h"
 
@@ -44,7 +47,7 @@ iwMinimap::iwMinimap(IngameMinimap& minimap, GameWorldView& gwv)
     // Fenster vergrößern/verkleinern
     addImageButton(4, DrawPoint(0, 0), BUTTON_SIZE, TextureColor::Grey, LOADER.getImageN("io", 109));
 
-    resize(extended ? MINIMAP_SIZE_BIG : MINIMAP_SIZE);
+    resize(touch::skinWindowSize(*this, extended ? MINIMAP_SIZE_BIG : MINIMAP_SIZE));
 }
 
 /// Verändert die Größe des Fensters und positioniert alle Controls etc. neu
@@ -56,26 +59,48 @@ void iwMinimap::resize(const Extent& newSize)
     im->resize(newSize - contentOffset - contentOffsetEnd);
 
     // Control kürzen in der Höhe
-    im->removeBoundingBox(Extent(BUTTON_SIZE.x * 4 + WINDOW_MAP_SPACE * 2, 0));
+    // (The sizes are the ones of the classic window, with the skin of the touch UI they are larger)
+    const auto len = [this](unsigned length) { return touch::skinLength(*this, length); };
+    im->removeBoundingBox(Extent(len(BUTTON_SIZE.x) * 4 + len(WINDOW_MAP_SPACE) * 2, 0));
 
     // Fensterbreite anpassen
-    setIwSize(im->getSize() + Extent(0, WINDOW_MAP_SPACE + BUTTON_MAP_SPACE + BUTTON_SIZE.y + BUTTON_WINDOW_SPACE));
+    setIwSize(
+      im->getSize()
+      + Extent(0, len(WINDOW_MAP_SPACE) + len(BUTTON_MAP_SPACE) + len(BUTTON_SIZE.y) + len(BUTTON_WINDOW_SPACE)));
 
     // Buttonpositionen anpassen, nach unten verschieben
     for(unsigned i = 1; i < 4; ++i)
     {
         auto* ctrl = getCtrl<Window>(i);
         DrawPoint ctrlPos = ctrl->getPos();
-        ctrlPos.y = getRightBottomBoundary().y - BUTTON_SIZE.y - BUTTON_WINDOW_SPACE;
+        ctrlPos.y = getRightBottomBoundary().y - len(BUTTON_SIZE.y) - len(BUTTON_WINDOW_SPACE);
         ctrl->setPos(ctrlPos);
     }
 
     // Vergrößern/Verkleinern-Button nach unten rechts verschieben
-    getCtrl<Window>(4)->setPos(getRightBottomBoundary() - BUTTON_SIZE
-                               - DrawPoint(WINDOW_MAP_SPACE, BUTTON_WINDOW_SPACE));
+    getCtrl<Window>(4)->setPos(getRightBottomBoundary() - DrawPoint(len(BUTTON_SIZE.x), len(BUTTON_SIZE.y))
+                               - DrawPoint(len(WINDOW_MAP_SPACE), len(BUTTON_WINDOW_SPACE)));
 
     // Bild vom Vergrößern/Verkleinern-Button anpassen
     getCtrl<ctrlImageButton>(4)->setImage(LOADER.getTextureN("io", extended ? 108 : 109));
+}
+
+bool iwMinimap::bigSizeFitsOnScreen() const
+{
+    const Extent size = touch::skinWindowSize(*this, MINIMAP_SIZE_BIG);
+    const Extent screenSize = VIDEODRIVER.getRenderSize();
+    return size.x <= screenSize.x && size.y <= screenSize.y;
+}
+
+void iwMinimap::msgScreenResize(const ScreenResizeEvent& sr)
+{
+    IngameWindow::msgScreenResize(sr);
+    // A narrower screen: the window gets smaller, its buttons stay as large as they are
+    if(extended && !bigSizeFitsOnScreen())
+    {
+        extended = false;
+        resize(touch::skinWindowSize(*this, MINIMAP_SIZE));
+    }
 }
 
 void iwMinimap::msgButtonClick(const unsigned ctrl_id)
@@ -89,9 +114,12 @@ void iwMinimap::msgButtonClick(const unsigned ctrl_id)
         {
             // Fenster vergrößern/verkleinern
             this->extended = !extended;
+            // A narrow screen has no space for the large window
+            if(extended && !bigSizeFitsOnScreen())
+                extended = false;
             SETTINGS.ingame.minimapExtended = extended;
 
-            resize(extended ? MINIMAP_SIZE_BIG : MINIMAP_SIZE);
+            resize(touch::skinWindowSize(*this, extended ? MINIMAP_SIZE_BIG : MINIMAP_SIZE));
         }
         break;
     }

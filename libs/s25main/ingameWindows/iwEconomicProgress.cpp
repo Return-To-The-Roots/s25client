@@ -17,6 +17,7 @@
 #include "controls/ctrlTextDeepening.h"
 #include "iwHelp.h"
 #include "network/GameClient.h"
+#include "touch/TouchUi.h"
 #include "world/GameWorldBase.h"
 #include "world/GameWorldViewer.h"
 #include "gameData/GoodConsts.h"
@@ -105,7 +106,8 @@ iwEconomicProgress::~iwEconomicProgress() = default;
 
 void iwEconomicProgress::drawContent()
 {
-    // draw team colors
+    // draw team colors (with the coordinates of the classic window if it has the skin of the touch UI)
+    touch::SkinDrawScope scope(*this);
     DrawPoint curTeamRectPos = getDrawPos() + DrawPoint(padding1.x + wareIconSize.x + txtBoxWidth, padding1.y);
     for(auto& team : teamOrder)
     {

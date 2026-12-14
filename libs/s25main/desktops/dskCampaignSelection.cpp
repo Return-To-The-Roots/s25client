@@ -21,6 +21,7 @@
 #include "ingameWindows/iwMsgbox.h"
 #include "lua/CampaignDataLoader.h"
 #include "ogl/glFont.h"
+#include "touch/TouchUi.h"
 #include "gameData/CampaignDescription.h"
 #include "libsiedler2/Archiv.h"
 #include "libsiedler2/ErrorCodes.h"
@@ -194,7 +195,7 @@ void dskCampaignSelection::drawImpl()
     Desktop::drawImpl();
 
     // replace this by addImageButton as soon as it can handle this scenario correctly
-    if(campaignImage_)
+    if(campaignImage_ && !touch::drawPageImage(*this, *campaignImage_))
     {
         campaignImage_->drawFull(Rect(scaleIf(DrawPoint(secondColumnOffsetX, getColumnOffsetY())),
                                       scaleIf(Extent(secondColumnExtentX, campaignImageExtentY))));

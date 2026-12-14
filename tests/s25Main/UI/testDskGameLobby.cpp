@@ -11,6 +11,8 @@
 #include "controls/ctrlOptionGroup.h"
 #include "desktops/dskGameLobby.h"
 #include "desktops/dskLobby.h"
+#include "network/GameClient.h"
+#include "network/GameMessages.h"
 #include "uiHelper/uiHelpers.hpp"
 #include "liblobby/LobbyServerInfo.h"
 #include <rttr/test/LogAccessor.hpp>
@@ -75,6 +77,38 @@ BOOST_FIXTURE_TEST_CASE(LobbyChat, uiHelper::Fixture)
     }
     // Free desktop etc to trigger mock verification
     WINDOWMANAGER.cleanUp();
+}
+
+BOOST_FIXTURE_TEST_CASE(LobbyAutoStart, uiHelper::Fixture)
+{
+    const auto countStartRequests = []() {
+        unsigned count = 0;
+        MessageQueue& queue = GAMECLIENT.getMainPlayer().sendQueue;
+        while(!queue.empty())
+        {
+            if(dynamic_cast<GameMessage_Countdown*>(queue.pop().get()))
+                ++count;
+        }
+        return count;
+    };
+
+    for(const bool autoStart : {false, true})
+    {
+        GameLobby gameLobby(false, true, 2);
+        JoinPlayerInfo& player = gameLobby.getPlayer(0);
+        player.ps = PlayerState::Occupied;
+        player.isHost = true;
+
+        WINDOWMANAGER.switchTo(std::make_unique<dskGameLobby>(
+          ServerType::Local, std::shared_ptr<GameLobby>(&gameLobby, [](auto) {}), 0, nullptr, autoStart));
+        WINDOWMANAGER.draw();
+        BOOST_TEST(countStartRequests() == (autoStart ? 1u : 0u));
+        // Only once
+        WINDOWMANAGER.draw();
+        BOOST_TEST(countStartRequests() == 0u);
+        WINDOWMANAGER.switchTo(std::make_unique<Desktop>(nullptr));
+        WINDOWMANAGER.draw();
+    }
 }
 
 BOOST_AUTO_TEST_CASE(CheckServerVersionValidity)

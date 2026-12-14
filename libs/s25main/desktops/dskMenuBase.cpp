@@ -5,7 +5,9 @@
 #include "dskMenuBase.h"
 #include "Loader.h"
 #include "RTTR_Version.h"
+#include "drivers/ScreenResizeEvent.h"
 #include "ogl/FontStyle.h"
+#include "touch/TouchUi.h"
 #include "s25util/colors.h"
 
 dskMenuBase::dskMenuBase() : Desktop(LOADER.getImageN("menu", 0))
@@ -16,6 +18,20 @@ dskMenuBase::dskMenuBase() : Desktop(LOADER.getImageN("menu", 0))
 dskMenuBase::dskMenuBase(glArchivItem_Bitmap* background) : Desktop(background)
 {
     addBottomTexts();
+}
+
+ctrlButton* dskMenuBase::addMenuButton(unsigned id, int y, TextureColor tc, const std::string& text)
+{
+    ctrlButton* button = addTextButton(id, DrawPoint(115, y), Extent(220, 22), tc, text, NormalFont);
+    menuButtons_.emplace_back(id, y);
+    touch::layoutMenuButtons(*this, menuButtons_);
+    return button;
+}
+
+void dskMenuBase::msgScreenResize(const ScreenResizeEvent& sr)
+{
+    Desktop::msgScreenResize(sr);
+    touch::layoutMenuButtons(*this, menuButtons_);
 }
 
 void dskMenuBase::addBottomTexts()

@@ -13,6 +13,7 @@
 #include "drivers/VideoDriverWrapper.h"
 #include "helpers/containerUtils.h"
 #include "ogl/IRenderer.h"
+#include "touch/TouchUi.h"
 #include <boost/range/adaptor/map.hpp>
 #include <boost/range/adaptor/reversed.hpp>
 #include <cstdarg>
@@ -44,9 +45,17 @@ DrawPoint Window::getDrawPos() const
     const Window* temp = this;
 
     // Convert relative to absolute coordinates, i.e. sum positions of parents
-    while(temp->parent_)
+#ifdef RTTR_TOUCH_UI
+    // A control that a scroll panel took over is positioned relative to the content of the panel
+    const auto nextParent = [](const Window& wnd) {
+        return wnd.touch_.layoutParent ? wnd.touch_.layoutParent : wnd.parent_;
+    };
+#else
+    const auto nextParent = [](const Window& wnd) { return wnd.parent_; };
+#endif
+    while(const Window* next = nextParent(*temp))
     {
-        temp = temp->parent_;
+        temp = next;
         result += temp->pos_;
     }
 
@@ -142,6 +151,15 @@ void Window::activateControls(bool activate)
  */
 void Window::lockRegion(Window* window, const Rect& rect)
 {
+#ifdef RTTR_TOUCH_UI
+    // A control that a scroll panel took over locks its region in the panel content, so the panel (which is a sibling
+    // of the other controls of this window) still gets the messages for it, e.g. for an open drop-down list
+    if(window->touch_.layoutParent && window->touch_.layoutParent != this)
+    {
+        window->touch_.layoutParent->lockRegion(window, rect);
+        return;
+    }
+#endif
     lockedAreas_[window] = rect;
     auto it = helpers::find(tofreeAreas_, window);
     if(it != tofreeAreas_.end())
@@ -159,6 +177,14 @@ void Window::lockRegion(Window* window, const Rect& rect)
  */
 void Window::freeRegion(Window* window)
 {
+#ifdef RTTR_TOUCH_UI
+    // See LockRegion: the region of a control that a scroll panel took over is locked in the panel content
+    if(window->touch_.layoutParent && window->touch_.layoutParent != this)
+    {
+        window->touch_.layoutParent->freeRegion(window);
+        return;
+    }
+#endif
     // We need to keep all locked areas otherwise a closed dropdown will enable "click-through" to below control
     if(isInMouseRelay)
         tofreeAreas_.push_back(window);
@@ -182,7 +208,13 @@ bool Window::isMessageRelayAllowed() const
 
 void Window::deleteCtrl(unsigned id)
 {
+#ifdef RTTR_TOUCH_UI
+    if(!childIdToWnd_.erase(id))
+        touch::deleteAdoptedCtrl(*this, id);
+#else
     childIdToWnd_.erase(id);
+#endif
+    touch::onControlRemoved(*this);
 }
 
 ctrlBuildingIcon* Window::addBuildingIcon(unsigned id, const DrawPoint& pos, BuildingType type, const Nation nation,
@@ -207,6 +239,8 @@ ctrlButton* Window::addColorButton(unsigned id, const DrawPoint& pos, const Exte
 ctrlButton* Window::addImageButton(unsigned id, const DrawPoint& pos, const Extent& size, const TextureColor tc,
                                    ITexture* const image, const std::string& tooltip)
 {
+    if(ctrlButton* const zoomed = touch::addSkinImageButton(*this, id, scaleIf(pos), scaleIf(size), tc, image, tooltip))
+        return zoomed;
     return addCtrl(std::make_unique<ctrlImageButton>(this, id, scaleIf(pos), scaleIf(size), tc, image, tooltip));
 }
 
@@ -274,6 +308,8 @@ ctrlGroup* Window::addGroup(unsigned id)
 
 ctrlImage* Window::addImage(unsigned id, const DrawPoint& pos, ITexture* image, const std::string& tooltip)
 {
+    if(ctrlImage* const zoomed = touch::addSkinImage(*this, id, scaleIf(pos), image, tooltip))
+        return zoomed;
     return addCtrl(std::make_unique<ctrlImage>(this, id, scaleIf(pos), image, tooltip));
 }
 
@@ -464,11 +500,13 @@ void Window::msgScreenResize(const ScreenResizeEvent& sr)
     RescaleWindowProp rescale(sr.oldSize, sr.newSize);
     for(auto& ctrl : childIdToWnd_ | boost::adaptors::map_values)
     {
+        touch::beforeRescale(*ctrl);
         // Save new size (could otherwise be changed(?) in msgScreenResize)
         Extent newSize = rescale(ctrl->getSize());
         ctrl->setPos(rescale(ctrl->getPos()));
         ctrl->msgScreenResize(sr);
         ctrl->resize(newSize);
+        touch::afterRescale(*ctrl);
     }
     animations_.onRescale(sr);
 }

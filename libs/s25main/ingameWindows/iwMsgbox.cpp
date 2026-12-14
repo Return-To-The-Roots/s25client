@@ -11,6 +11,7 @@
 #include "enum_cast.hpp"
 #include "helpers/EnumArray.h"
 #include "ogl/glArchivItem_Bitmap.h"
+#include "touch/TouchUi.h"
 #include "gameData/const_gui_ids.h"
 
 namespace {
@@ -33,8 +34,8 @@ iwMsgbox::iwMsgbox(const std::string& title, const std::string& text, Window* ms
 
 iwMsgbox::iwMsgbox(const std::string& title, const std::string& text, Window* msgHandler, MsgboxButton button,
                    const ResourceId& iconFile, unsigned iconIdx, unsigned msgboxid /* = 0 */)
-    : IngameWindow(CGI_MSGBOX, IngameWindow::posLastOrCenter, Extent(420, 140), title, LOADER.getImageN("resource", 41),
-                   true, CloseBehavior::Custom),
+    : IngameWindow(CGI_MSGBOX, IngameWindow::posLastOrCenter, Extent(touch::isTouchDevice() ? 300 : 420, 140), title,
+                   LOADER.getImageN("resource", 41), true, CloseBehavior::Custom),
       button(button), msgboxid(msgboxid), msgHandler_(msgHandler)
 {
     init(text, iconFile, iconIdx);
@@ -88,7 +89,7 @@ void iwMsgbox::init(const std::string& text, const ResourceId& iconFile, unsigne
     }
     const Window* defBt = getCtrl<Window>(defaultBt + ID_BT_0);
     if(defBt)
-        VIDEODRIVER.setMousePos(defBt->getDrawPos() + DrawPoint(defBt->getSize()) / 2);
+        moveCursorTo(defBt->getDrawPos() + DrawPoint(defBt->getSize()) / 2);
     WINDOWMANAGER.setCursor();
 }
 

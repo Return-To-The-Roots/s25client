@@ -46,6 +46,11 @@ public:
     GetFileNameResult getFileName(const std::string& ext = "") const;
     void setFocus(bool focus = true);
     bool hasFocus() const { return focus_; }
+    /// Show the on-screen keyboard while this field has the focus, without waiting for a tap on the field
+    void showScreenKeyboard() { useScreenKeyboard_ = true; }
+    bool isScreenKeyboardRequested() const { return useScreenKeyboard_; }
+    /// Opt out of SDL's hidden text field when a platform native UITextField handles editing directly
+    void setExternalKeyboardManaged(bool managed) { externalKeyboardManaged_ = managed; }
     void setDisabled(bool disabled = true) { this->isDisabled_ = disabled; }
     void setNotify(bool notify = true) { this->notify_ = notify; }
     void setType(EditType type) { this->editType_ = type; }
@@ -72,6 +77,9 @@ private:
     bool isPassword_;
     bool isDisabled_;
     bool focus_ = false;
+    /// Show an on-screen keyboard while focused (touch input)
+    bool useScreenKeyboard_ = false;
+    bool externalKeyboardManaged_ = false;
     bool notify_;
 
     std::u32string text_;

@@ -19,6 +19,17 @@ public:
 
     unsigned short getPageSize() const { return pagesize; }
     unsigned short getScrollPos() const { return scroll_pos; }
+    /// The scroll position is whole elements (lines). Touch devices scroll pixel by pixel: the part of an element
+    /// that is scrolled in addition (0 <= fraction < 1) moves the slider by pixels instead of by whole elements.
+    /// Whoever scrolls in pixels (touch::Scroller) sets it, the slider can set it as well (dragged by a finger).
+    void setScrollFraction(float fraction);
+    float getScrollFraction() const { return scroll_fraction; }
+    unsigned short getScrollRange() const { return scroll_range; }
+    /// Position of the slider in the scroll area, in pixels from the top of the area between the buttons
+    unsigned short getSliderPos() const { return sliderPos; }
+    unsigned short getSliderHeight() const { return sliderHeight; }
+    /// Step of the up/down buttons. Touch panels scroll in pixels, so one step is one row there.
+    void setStep(unsigned step) { step_ = step > 0 ? step : 1; }
     /// Scrolls by the given distance (less than 0 = up, else down)
     void scroll(int distance);
 
@@ -52,4 +63,7 @@ private:
 
     bool isMouseScrolling;
     int last_y;
+    unsigned step_ = 1;
+    /// Part of an element above scroll_pos that is scrolled as well (see setScrollFraction)
+    float scroll_fraction = 0.f;
 };

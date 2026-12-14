@@ -102,19 +102,24 @@ void ctrlChat::resize(const Extent& newSize)
  */
 void ctrlChat::drawImpl()
 {
+    // The lines scroll pixel by pixel on touch devices. This moves the scrollbar, so it comes before drawing it.
+    const unsigned rowHeight = font->getHeight() + 2;
+    const unsigned viewHeight = getSize().y > 4 ? getSize().y - 4 : 0;
+    const touch::ScrollView view =
+      touchScroller_.update(*getCtrl<ctrlScrollBar>(0), rowHeight, viewHeight, chat_lines.size());
+
     // Box malen
     draw3D(Rect(getDrawPos(), getSize()), tc, false);
 
     Window::drawImpl();
 
-    // Wieviele Linien anzeigen?
-    unsigned showLines = (page_size > unsigned(chat_lines.size()) ? unsigned(chat_lines.size()) : page_size);
-
     // Listeneinträge zeichnen
     // Add margin
-    DrawPoint textPos = getDrawPos() + DrawPoint(2, 2);
-    unsigned pos = getCtrl<ctrlScrollBar>(0)->getScrollPos();
-    for(unsigned i = 0; i < showLines; ++i)
+    const unsigned viewWidth = getSize().x > 2 + SCROLLBAR_WIDTH ? getSize().x - 2 - SCROLLBAR_WIDTH : 0;
+    touch::ScrollClip clip(Rect(getDrawPos() + DrawPoint(2, 2), Extent(viewWidth, viewHeight)));
+    DrawPoint textPos = getDrawPos() + DrawPoint(2, 2 - view.shift);
+    const unsigned pos = view.firstRow;
+    for(unsigned i = 0; i < view.numRows; ++i)
     {
         DrawPoint curTextPos = textPos;
         if(auto* line = get_if<PrimaryChatLine>(&chat_lines[i + pos]))
@@ -144,7 +149,7 @@ void ctrlChat::drawImpl()
               this->font->draw(curTextPos, line.msg, FontStyle{}, line.msg_color);
           },
           chat_lines[i + pos]);
-        textPos.y += font->getHeight() + 2;
+        textPos.y += rowHeight;
     }
 }
 
@@ -220,16 +225,28 @@ void ctrlChat::addMessage(const std::string& time_string, const std::string& pla
 
 bool ctrlChat::msgMouseMove(const MouseCoords& mc)
 {
+    if(touchScroller_.onMove(mc, *getCtrl<ctrlScrollBar>(0), font->getHeight() + 2))
+        return true;
     return relayMouseMessage(&Window::msgMouseMove, mc);
 }
 
 bool ctrlChat::msgLeftDown(const MouseCoords& mc)
 {
+    auto* scrollbar = getCtrl<ctrlScrollBar>(0);
+    // Drag the content or the scrollbar track with a finger
+    if(touchScroller_.onDownInScrollBar(mc, *scrollbar)
+       || touchScroller_.onDownInContent(mc, *scrollbar, getDrawRect()))
+        return true;
     return relayMouseMessage(&Window::msgLeftDown, mc);
 }
 
 bool ctrlChat::msgLeftUp(const MouseCoords& mc)
 {
+    if(touchScroller_.endTracking(mc))
+    {
+        relayMouseMessage(&Window::msgLeftUp, MouseCoords(Position(-100000, -100000)));
+        return true;
+    }
     return relayMouseMessage(&Window::msgLeftUp, mc);
 }
 

@@ -21,6 +21,7 @@
 #include "ogl/FontStyle.h"
 #include "ogl/glArchivItem_Bitmap.h"
 #include "ogl/glFont.h"
+#include "touch/TouchUi.h"
 #include "world/GameWorldBase.h"
 #include "world/GameWorldView.h"
 #include "gameData/BuildingConsts.h"
@@ -121,17 +122,23 @@ iwMilitaryBuilding::iwMilitaryBuilding(GameWorldView& gwv, GameCommandFactory& g
 void iwMilitaryBuilding::drawContent()
 {
     unsigned btOffsetY = 60;
+    // The sprites and boxes are drawn with the coordinates of the classic window if the window has the skin of the
+    // touch UI, the texts stay fine
+    const unsigned classicWidth = touch::classicSize(*this).x;
 
     // Schwarzer Untergrund für Goldanzeige
     const unsigned maxCoinCt = building->getMaxCoinCt();
-    DrawPoint goldPos = getDrawPos() + DrawPoint((getSize().x - 22 * maxCoinCt) / 2, btOffsetY);
-    drawRectangle(Rect(goldPos, Extent(22 * maxCoinCt, 24)), 0x96000000);
-    // Gold
-    goldPos += DrawPoint(12, 12);
-    for(unsigned short i = 0; i < maxCoinCt; ++i)
     {
-        LOADER.getMapTexture(2278)->drawFull(goldPos, (i >= building->getNumCoins() ? 0xFFA0A0A0 : 0xFFFFFFFF));
-        goldPos.x += 22;
+        touch::SkinDrawScope scope(*this);
+        DrawPoint goldPos = getDrawPos() + DrawPoint((classicWidth - 22 * maxCoinCt) / 2, btOffsetY);
+        drawRectangle(Rect(goldPos, Extent(22 * maxCoinCt, 24)), 0x96000000);
+        // Gold
+        goldPos += DrawPoint(12, 12);
+        for(unsigned short i = 0; i < maxCoinCt; ++i)
+        {
+            LOADER.getMapTexture(2278)->drawFull(goldPos, (i >= building->getNumCoins() ? 0xFFA0A0A0 : 0xFFFFFFFF));
+            goldPos.x += 22;
+        }
     }
     btOffsetY += HEIGHT_OF_ROW;
 
@@ -142,14 +149,17 @@ void iwMilitaryBuilding::drawContent()
     {
         // Black background for armor display
         const unsigned maxArmorCt = building->getMaxArmorCt();
-        DrawPoint armorPos = getDrawPos() + DrawPoint((getSize().x - 22 * maxArmorCt) / 2, btOffsetY);
-        drawRectangle(Rect(armorPos, Extent(22 * maxArmorCt, 24)), 0x96000000);
-        // Armor
-        armorPos += DrawPoint(12, 12);
-        for(unsigned short i = 0; i < maxArmorCt; ++i)
         {
-            armorWareIcon->drawFull(armorPos, (i >= building->getNumArmor() ? 0xFFA0A0A0 : 0xFFFFFFFF));
-            armorPos.x += 22;
+            touch::SkinDrawScope scope(*this);
+            DrawPoint armorPos = getDrawPos() + DrawPoint((classicWidth - 22 * maxArmorCt) / 2, btOffsetY);
+            drawRectangle(Rect(armorPos, Extent(22 * maxArmorCt, 24)), 0x96000000);
+            // Armor
+            armorPos += DrawPoint(12, 12);
+            for(unsigned short i = 0; i < maxArmorCt; ++i)
+            {
+                armorWareIcon->drawFull(armorPos, (i >= building->getNumArmor() ? 0xFFA0A0A0 : 0xFFFFFFFF));
+                armorPos.x += 22;
+            }
         }
         btOffsetY += HEIGHT_OF_ROW;
     }
@@ -169,18 +179,21 @@ void iwMilitaryBuilding::drawContent()
     }
 
     const unsigned maxSoldierCt = building->getMaxTroopsCt();
-    DrawPoint troopsPos = getDrawPos() + DrawPoint((getSize().x - 22 * maxSoldierCt) / 2, btOffsetY);
-    // Schwarzer Untergrund für Soldatenanzeige
-    drawRectangle(Rect(troopsPos, Extent(22 * maxSoldierCt, 24)), 0x96000000);
-
-    // Soldaten zeichnen
-    DrawPoint curTroopsPos = troopsPos + DrawPoint(12, 12);
-    for(const auto* soldier : soldiers)
+    DrawPoint troopsPos = getDrawPos() + DrawPoint((classicWidth - 22 * maxSoldierCt) / 2, btOffsetY);
     {
-        if(leatheraddon::isAddonActive(gwv.getWorld()) && soldier->hasArmor())
-            armorWareIcon->drawFull(curTroopsPos, 0xFFA0A0A0);
-        LOADER.getMapTexture(2321 + soldier->getRank())->drawFull(curTroopsPos);
-        curTroopsPos.x += 22;
+        touch::SkinDrawScope scope(*this);
+        // Schwarzer Untergrund für Soldatenanzeige
+        drawRectangle(Rect(troopsPos, Extent(22 * maxSoldierCt, 24)), 0x96000000);
+
+        // Soldaten zeichnen
+        DrawPoint curTroopsPos = troopsPos + DrawPoint(12, 12);
+        for(const auto* soldier : soldiers)
+        {
+            if(leatheraddon::isAddonActive(gwv.getWorld()) && soldier->hasArmor())
+                armorWareIcon->drawFull(curTroopsPos, 0xFFA0A0A0);
+            LOADER.getMapTexture(2321 + soldier->getRank())->drawFull(curTroopsPos);
+            curTroopsPos.x += 22;
+        }
     }
 
     // Draw health above soldiers
@@ -189,7 +202,10 @@ void iwMilitaryBuilding::drawContent()
         DrawPoint healthPos = troopsPos - DrawPoint(0, 14);
 
         // black background for hitpoints
-        drawRectangle(Rect(healthPos, Extent(22 * maxSoldierCt, 14)), 0x96000000);
+        {
+            touch::SkinDrawScope scope(*this);
+            drawRectangle(Rect(healthPos, Extent(22 * maxSoldierCt, 14)), 0x96000000);
+        }
 
         healthPos += DrawPoint(12, 2);
         for(const auto* soldier : soldiers)
@@ -206,11 +222,14 @@ void iwMilitaryBuilding::drawContent()
                 else
                     hitpointsColour = COLOR_ORANGE;
             }
-            NormalFont->draw(healthPos, std::to_string(hitpoints), FontStyle::CENTER, hitpointsColour);
+            NormalFont->draw(touch::skinPosAbs(*this, healthPos), std::to_string(hitpoints), FontStyle::CENTER,
+                             hitpointsColour);
             if(leatheraddon::isAddonActive(gwv.getWorld()) && soldier->hasArmor())
             {
-                SmallFont->draw(healthPos + DrawPoint(7, 0), "+", FontStyle::CENTER, hitpointsColour);
-                SmallFont->draw(healthPos + DrawPoint(10, 0), "1", FontStyle::CENTER, hitpointsColour);
+                SmallFont->draw(touch::skinPosAbs(*this, healthPos + DrawPoint(7, 0)), "+", FontStyle::CENTER,
+                                hitpointsColour);
+                SmallFont->draw(touch::skinPosAbs(*this, healthPos + DrawPoint(10, 0)), "1", FontStyle::CENTER,
+                                hitpointsColour);
             }
             healthPos.x += 22;
         }
@@ -221,8 +240,9 @@ void iwMilitaryBuilding::drawContent()
     {
         const unsigned Y_SPACING = 30;
         for(unsigned i = 0; i < NUM_SOLDIER_RANKS; ++i)
-            NormalFont->draw(getDrawPos() + DrawPoint(getSize().x / 2 - 12, btOffsetY + Y_SPACING * i),
-                             std::to_string(building->getTroopLimit(i)), FontStyle::LEFT, COLOR_YELLOW);
+            NormalFont->draw(
+              touch::skinPosAbs(*this, getDrawPos() + DrawPoint(classicWidth / 2 - 12, btOffsetY + Y_SPACING * i)),
+              std::to_string(building->getTroopLimit(i)), FontStyle::LEFT, COLOR_YELLOW);
     }
 }
 

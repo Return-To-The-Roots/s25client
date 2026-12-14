@@ -18,6 +18,7 @@ public:
     ~ctrlImage() override;
 
     bool msgMouseMove(const MouseCoords& mc) override;
+    bool msgLeftDown(const MouseCoords& mc) override;
     Rect getBoundaryRect() const override;
 
 protected:

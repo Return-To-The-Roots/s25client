@@ -7,11 +7,23 @@
 #include "ctrlButton.h"
 #include "ctrlGroup.h"
 #include "ogl/glArchivItem_Bitmap.h"
+#include "touch/TouchUi.h"
 struct MouseCoords;
 
 ctrlTab::ctrlTab(Window* parent, unsigned id, const DrawPoint& pos, unsigned short width)
-    : Window(parent, id, pos, Extent(width, 45)), tab_count(0), tab_selection(0)
+    : Window(parent, id, pos, Extent(width, 45)), tab_count(0), tab_selection(0), tabSize_(36, 45), stripTop_(32),
+      stripHeight_(13), imageAreaHeight_(0)
 {}
+
+void ctrlTab::setMetrics(const Extent& tabSize, const unsigned stripTop, const unsigned stripHeight,
+                         const unsigned imageAreaHeight)
+{
+    tabSize_ = tabSize;
+    stripTop_ = stripTop;
+    stripHeight_ = stripHeight;
+    imageAreaHeight_ = imageAreaHeight;
+    resize(Extent(getSize().x, tabSize.y));
+}
 
 void ctrlTab::msgButtonClick(const unsigned ctrl_id)
 {
@@ -50,7 +62,8 @@ ctrlGroup* ctrlTab::addTab(glArchivItem_Bitmap* image, const std::string& toolti
 {
     if(tab_count < tabs.size())
     {
-        if(addImageButton(tab_count, DrawPoint(36 * tab_count, 0), Extent(36, 45), TextureColor::Red1, image, tooltip))
+        if(touch::addTabButton(*this, tab_count, DrawPoint(tabSize_.x * tab_count, 0), tabSize_, image, tooltip,
+                               imageAreaHeight_))
         {
             tabs[tab_count++] = id;
             ctrlGroup* group = addGroup(tabs.size() + 1 + id);
@@ -126,11 +139,11 @@ void ctrlTab::drawImpl()
     Window::drawImpl();
 
     // TODO: What is this really?
-    int headerSize = tab_count * 36;
+    int headerSize = tab_count * tabSize_.x;
     LOADER.getImageN("io", 3)->drawPart(
-      Rect(getDrawPos() + DrawPoint(headerSize, 0), Extent(getSize().x - headerSize, 45)));
+      Rect(getDrawPos() + DrawPoint(headerSize, 0), Extent(getSize().x - headerSize, tabSize_.y)));
 
-    draw3D(Rect(getDrawPos() + DrawPoint(0, 32), Extent(getSize().x, 13)), TextureColor::Green1, true);
+    draw3D(Rect(getDrawPos() + DrawPoint(0, stripTop_), Extent(getSize().x, stripHeight_)), TextureColor::Green1, true);
 
     auto* button = getCtrl<ctrlButton>(tab_selection);
     if(button)

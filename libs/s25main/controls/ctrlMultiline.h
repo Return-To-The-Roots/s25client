@@ -6,6 +6,7 @@
 
 #include "Window.h"
 #include "ogl/FontStyle.h"
+#include "touch/Scroller.h"
 #include <utility>
 #include <vector>
 
@@ -36,6 +37,10 @@ public:
     void setNumVisibleLines(unsigned numLines);
     /// Return the currently used size including padding and the (possible) scrollbar (<=width,  <= height)
     Extent getContentSize() const;
+    /// The area in which the lines are drawn (and cut off while scrolling): the control without its padding, moved by
+    /// the alignment of the text (the position is the anchor of centered, right-aligned and bottom-aligned text)
+    Rect getTextArea() const;
+    FontStyle getFormat() const { return format_; }
 
     /// Schaltet Box ein und aus
     void showBackground(bool showBackground) { showBackground_ = showBackground; }
@@ -68,6 +73,7 @@ private:
     FontStyle format_;
     bool showBackground_;
     bool scrollbarAllowed_;
+    touch::Scroller touchScroller_;
     /// Lines to show
     std::vector<Line> lines;
     /// Actual lines to draw (possibly wrapped versions of lines)

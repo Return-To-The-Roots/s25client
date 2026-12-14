@@ -5,6 +5,7 @@
 #include "iwOptionsWindow.h"
 #include "Loader.h"
 #include "MusicPlayer.h"
+#include "PlatformFeatures.h"
 #include "RTTR_Version.h"
 #include "Settings.h"
 #include "SoundManager.h"
@@ -48,16 +49,19 @@ enum
     ID_cpBirdSounds
 };
 
+/// The advanced settings (window mode, resolution, ...) only exist where there is something to choose
+constexpr bool showAdvanced = platform::hasDisplayModes;
+
 using Offset = DrawPoint;
-constexpr auto windowSize = Extent(300, 525);
 constexpr auto imageButtonSize = Extent(35, 35);
 constexpr auto optionSizeSmall = Extent(160, 22);
 constexpr auto optionSizeBig = Extent(168, 24);
+constexpr auto generalSpacing = 5;
+constexpr auto windowSize = Extent(300, showAdvanced ? 525 : 525 - (optionSizeBig.y + generalSpacing));
 constexpr auto optionOffset = Offset(65, 6);
 constexpr auto textOffset = Offset(50, 24);
 constexpr auto centerPosition = windowSize.x / 2;
 constexpr auto textSpacing = 17;
-constexpr auto generalSpacing = 5;
 constexpr auto leftMargin = 35;
 } // namespace
 
@@ -134,8 +138,11 @@ iwOptionsWindow::iwOptionsWindow(SoundManager& soundManager)
 
     // Buttons at the bottom
     curPos.x = centerPosition - optionSizeBig.x / 2;
-    addTextButton(ID_btAdvanced, curPos, optionSizeBig, TextureColor::Green2, _("Advanced"), NormalFont);
-    curPos.y += optionSizeBig.y + generalSpacing;
+    if(showAdvanced)
+    {
+        addTextButton(ID_btAdvanced, curPos, optionSizeBig, TextureColor::Green2, _("Advanced"), NormalFont);
+        curPos.y += optionSizeBig.y + generalSpacing;
+    }
     addTextButton(ID_btSurrender, curPos, optionSizeBig, TextureColor::Red1, _("Surrender"), NormalFont);
     curPos.y += optionSizeBig.y + generalSpacing;
     addTextButton(ID_btEndGame, curPos, optionSizeBig, TextureColor::Red1, _("End game"), NormalFont);

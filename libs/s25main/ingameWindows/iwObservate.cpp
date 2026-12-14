@@ -5,13 +5,16 @@
 #include "iwObservate.h"
 #include "CollisionDetection.h"
 #include "Loader.h"
+#include "PlatformFeatures.h"
 #include "Settings.h"
 #include "WindowManager.h"
 #include "controls/ctrlImageButton.h"
 #include "controls/ctrlTimer.h"
 #include "driver/MouseCoords.h"
+#include "drivers/ScreenResizeEvent.h"
 #include "drivers/VideoDriverWrapper.h"
 #include "ogl/glArchivItem_Bitmap.h"
+#include "touch/TouchUi.h"
 #include "world/GameWorldBase.h"
 #include "world/GameWorldView.h"
 #include "world/GameWorldViewer.h"
@@ -139,30 +142,73 @@ void iwObservate::msgButtonClick(const unsigned ctrl_id)
             parentView.moveToMapPt(MapPoint(view->getLastPt() - (view->getLastPt() - view->getFirstPt()) / 2));
             break;
         case 4:
-            int diff = getSize().x;
-
-            if(getSize() == smallWndSize)
+        {
+            // Small -> medium -> big -> small. Sizes that do not fit on the screen are left out
+            const unsigned curIdx = getSizeIndex();
+            unsigned nextIdx = 0;
+            for(unsigned i = 1; i < 3; ++i)
             {
-                resize(mediumWndSize);
-            } else if(getSize() == mediumWndSize)
-            {
-                resize(bigWndSize);
-                getCtrl<ctrlImageButton>(4)->setImage(LOADER.getImageN("io", 108));
-            } else
-            {
-                resize(smallWndSize);
-                getCtrl<ctrlImageButton>(4)->setImage(LOADER.getImageN("io", 109));
+                if(sizeFitsOnScreen((curIdx + i) % 3))
+                {
+                    nextIdx = (curIdx + i) % 3;
+                    break;
+                }
             }
-
-            diff -= getSize().x;
-            diff /= 2;
-
-            view->resize(getSize() - Extent::all(20));
-
-            for(unsigned i = 1; i <= 4; ++i)
-                getCtrl<ctrlImageButton>(i)->setPos(
-                  DrawPoint(getCtrl<ctrlImageButton>(i)->getPos().x - diff, getSize().y - 50));
+            changeSize(nextIdx);
+        }
     }
+}
+
+namespace {
+const Extent& GetClassicSize(const unsigned sizeIdx)
+{
+    return sizeIdx == 0 ? smallWndSize : (sizeIdx == 1 ? mediumWndSize : bigWndSize);
+}
+} // namespace
+
+unsigned iwObservate::getSizeIndex() const
+{
+    // The sizes are the ones of the classic window, with the skin of the touch UI they are larger
+    if(getSize() == touch::skinWindowSize(*this, smallWndSize))
+        return 0;
+    if(getSize() == touch::skinWindowSize(*this, mediumWndSize))
+        return 1;
+    return 2;
+}
+
+bool iwObservate::sizeFitsOnScreen(const unsigned sizeIdx) const
+{
+    const Extent size = touch::skinWindowSize(*this, GetClassicSize(sizeIdx));
+    const Extent screenSize = VIDEODRIVER.getRenderSize();
+    return size.x <= screenSize.x && size.y <= screenSize.y;
+}
+
+void iwObservate::changeSize(const unsigned sizeIdx)
+{
+    int diff = getSize().x;
+    resize(touch::skinWindowSize(*this, GetClassicSize(sizeIdx)));
+    getCtrl<ctrlImageButton>(4)->setImage(LOADER.getImageN("io", sizeIdx == 2 ? 108 : 109));
+
+    diff -= getSize().x;
+    diff /= 2;
+
+    view->resize(getSize() - Extent::all(20));
+
+    for(unsigned i = 1; i <= 4; ++i)
+        getCtrl<ctrlImageButton>(i)->setPos(
+          DrawPoint(getCtrl<ctrlImageButton>(i)->getPos().x - diff, getSize().y - touch::skinLength(*this, 50)));
+}
+
+void iwObservate::msgScreenResize(const ScreenResizeEvent& sr)
+{
+    IngameWindow::msgScreenResize(sr);
+    // A narrower screen: the window gets smaller, its buttons stay as large as they are
+    unsigned sizeIdx = getSizeIndex();
+    const unsigned oldIdx = sizeIdx;
+    while(sizeIdx > 0 && !sizeFitsOnScreen(sizeIdx))
+        --sizeIdx;
+    if(sizeIdx != oldIdx)
+        changeSize(sizeIdx);
 }
 
 void iwObservate::msgTimer(const unsigned ctrl_id)
@@ -181,6 +227,9 @@ void iwObservate::msgTimer(const unsigned ctrl_id)
 
 void iwObservate::drawBackground()
 {
+    // The window with the skin of the touch UI is built with the size of the classic window and made larger later
+    if(view->getSize() != getSize() - Extent::all(20))
+        view->resize(getSize() - Extent::all(20));
     if(getPos() != lastWindowPos)
     {
         view->setPos(getPos() + DrawPoint(10, 15));
@@ -246,13 +295,17 @@ bool iwObservate::msgMouseMove(const MouseCoords& mc)
 {
     if(isScrolling)
     {
-        int acceleration = SETTINGS.global.smartCursor ? 2 : 3;
+        const bool canWarp = SETTINGS.global.smartCursor && platform::canWarpMouseCursor;
+        int acceleration = canWarp ? 2 : 3;
 
         if(SETTINGS.interface.mapScrollMode == MapScrollMode::ScrollSame)
             acceleration = -acceleration;
 
         view->moveBy((mc.pos - scrollOrigin) * acceleration);
-        VIDEODRIVER.setMousePos(scrollOrigin);
+        if(canWarp)
+            VIDEODRIVER.setMousePos(scrollOrigin);
+        else
+            scrollOrigin = mc.pos;
         return true;
     } else
         return IngameWindow::msgMouseMove(mc);

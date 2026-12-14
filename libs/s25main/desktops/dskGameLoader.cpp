@@ -26,7 +26,7 @@
  */
 dskGameLoader::dskGameLoader(std::shared_ptr<Game> game)
     : Desktop(LOADER.getImageN(ResourceId(LOAD_SCREENS[rand() % LOAD_SCREENS.size()]), 0)), position(0),
-      loader_(LOADER, std::move(game))
+      isNetworkGame_(!game->world_.isSinglePlayer() && !GAMECLIENT.isReplayModeOn()), loader_(LOADER, std::move(game))
 {
     WINDOWMANAGER.setCursor(Cursor::None);
 

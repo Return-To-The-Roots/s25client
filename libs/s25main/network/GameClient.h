@@ -21,6 +21,7 @@
 #include "gameTypes/VisualSettings.h"
 #include "s25util/Singleton.h"
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace AI {
@@ -112,6 +113,8 @@ public:
     std::chrono::milliseconds getGFLength() const { return framesinfo.gf_length; }
     unsigned getNWFLength() const { return framesinfo.nwf_length; }
     std::chrono::milliseconds getFrameTime() const { return framesinfo.frameTime; }
+    /// True if another game frame is due and ready to execute without blocking on NWF
+    bool hasPendingGameFrame();
     unsigned getGlobalAnimation(unsigned short max, unsigned char factor_numerator, unsigned char factor_denumerator,
                                 unsigned offset);
     unsigned interpolate(unsigned maxVal, const GameEvent* ev) const;
@@ -172,6 +175,8 @@ public:
     bool isPaused() const { return framesinfo.isPaused; }
     /// Schreibt Header der Save-Datei
     bool saveToFile(const boost::filesystem::path& filepath);
+    /// Save the game to the auto-save file of the current map and return that file on success
+    std::optional<boost::filesystem::path> saveAutosave();
     /// Visuelle Einstellungen aus den richtigen ableiten
     void resetVisualSettings();
     void systemChat(const std::string& text) override;

@@ -17,6 +17,7 @@
 #include "iwMsgbox.h"
 #include "network/GameClient.h"
 #include "ogl/glArchivItem_Bitmap.h"
+#include "touch/TouchUi.h"
 #include "gameData/const_gui_ids.h"
 #include "s25util/Log.h"
 #include <boost/filesystem.hpp>
@@ -65,6 +66,9 @@ iwPlayReplay::iwPlayReplay()
 
     // Nach Zeit Sortieren
     getCtrl<ctrlTable>(0)->sortRows(1, TableSortDir::Descending);
+
+    // Touch devices: window or full screen page
+    touch::setupPlayReplayWindow(*this);
 }
 
 void iwPlayReplay::populateTable()

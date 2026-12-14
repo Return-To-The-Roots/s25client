@@ -16,7 +16,8 @@
 class iwConnecting : public IngameWindow, public ClientInterface
 {
 public:
-    iwConnecting(ServerType serverType, std::unique_ptr<ILobbyClient> lobbyClient);
+    /// @param autoStartGame Let the dskGameLobby start the game right away
+    iwConnecting(ServerType serverType, std::unique_ptr<ILobbyClient> lobbyClient, bool autoStartGame = false);
 
     /// Signal triggered when the connection is aborted due to an error
     /// If unset an error message box is shown
@@ -28,6 +29,7 @@ public:
 private:
     ServerType serverType_;
     std::unique_ptr<ILobbyClient> lobbyClient_;
+    bool autoStartGame_;
     unsigned short downloadProgress_ = 0;
 
     void CI_Error(ClientError ce) override;

@@ -13,6 +13,7 @@ class GameInterface;
 class GameWorldView;
 class ctrlBuildingIcon;
 class ctrlGroup;
+class ctrlTab;
 
 class iwAction : public IngameWindow
 {
@@ -68,7 +69,11 @@ private:
     unsigned selected_soldiers_count_sea;
     unsigned available_soldiers_count_sea;
     /// Die einzelnen Höhen für die einzelnen Tabs im Bautab
+    /// (Heights of the tabs of the building page: Window height without the skin)
     std::array<unsigned short, 4> building_tab_heights;
+    /// Zoom of the content with the skin of the touch UI, 1 without it. All sizes below are those of the classic
+    /// window and are multiplied with it
+    float zoom_;
 
     /// Track which icon currently owns the radius preview (to ignore stale leaves)
     const ctrlBuildingIcon* activeHoveredIcon_;
@@ -98,6 +103,23 @@ private:
     inline void msgButtonClickTabCheat(unsigned ctrl_id);
 
     void disableMousePosResetOnClose();
+
+    /// A length of the classic window multiplied with the zoom
+    unsigned zoom(unsigned length) const;
+    /// Position inside of a tab or the content area, given for the classic window
+    DrawPoint zoomPos(const DrawPoint& pos) const;
+    /// Position in the window including the frame, given for the classic window
+    DrawPoint zoomWindowPos(const DrawPoint& pos) const;
+    /// Size of a control at pos, given for the classic window. From edge to edge of the zoomed positions, so controls
+    /// next to each other neither overlap nor leave a gap
+    Extent zoomSize(const DrawPoint& pos, const Extent& size) const;
+    /// Height of the window for a height of the classic window
+    unsigned zoomHeight(unsigned classicHeight) const;
+    /// Sizes of tab buttons and of the strip below them as in the classic window multiplied with the zoom
+    void setTabMetrics(ctrlTab& tab) const;
+    /// Adds an image button with the position and size of the classic window
+    void addZoomedImageButton(Window& parent, unsigned id, const DrawPoint& pos, const Extent& size, TextureColor tc,
+                              ITexture* image, const std::string& tooltip);
 
     /// Fügt Angriffs-Steuerelemente für bestimmte Gruppe hinzu
     void addAttackControls(ctrlGroup* group, unsigned attackersCount);

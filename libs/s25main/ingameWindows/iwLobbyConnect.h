@@ -5,7 +5,9 @@
 #pragma once
 
 #include "IngameWindow.h"
+#include "touch/TouchLobbyAutoFill.h"
 #include "liblobby/LobbyInterface.h"
+#include <cstdint>
 
 class iwLobbyConnect : public IngameWindow, public LobbyInterface
 {
@@ -19,6 +21,7 @@ public:
     void LC_Status_Error(const std::string& error) override;
 
 protected:
+    void drawContent() override;
     void msgEditChange(unsigned ctrl_id) override;
     void msgEditEnter(unsigned ctrl_id) override;
     void msgButtonClick(unsigned ctrl_id) override;
@@ -28,4 +31,7 @@ protected:
 private:
     void setText(const std::string& text, unsigned color, bool button);
     void readFromEditAndSaveLobbyData(std::string& user, std::string& pass);
+
+    touch::LobbyAutoFillFocus lastSyncedFocus_ = touch::LobbyAutoFillFocus::None;
+    std::uint64_t focusSerial_ = 0;
 };

@@ -9,6 +9,7 @@
 #include "WindowManager.h"
 #include "controls/ctrlChat.h"
 #include "controls/ctrlEdit.h"
+#include "controls/ctrlScrollBar.h"
 #include "controls/ctrlTable.h"
 #include "dskMultiPlayer.h"
 #include "helpers/containerUtils.h"
@@ -24,6 +25,7 @@
 #include "s25util/MyTime.h"
 #include "s25util/colors.h"
 #include <boost/lexical_cast.hpp>
+#include <algorithm>
 #include <set>
 
 namespace {
@@ -92,8 +94,6 @@ void dskLobby::msgTimer(const unsigned /*ctrl_id*/)
 void dskLobby::msgPaintBefore()
 {
     dskMenuBase::msgPaintBefore();
-    updateServerList();
-    updatePlayerList();
     getCtrl<ctrlEdit>(ID_edtChat)->setFocus();
 }
 
@@ -308,6 +308,9 @@ void dskLobby::LC_ServerList(const LobbyServerList& servers)
 {
     auto* servertable = getCtrl<ctrlTable>(ID_tblGames);
     bool first = servertable->getNumRows() == 0;
+    auto* scrollbar = servertable->getCtrl<ctrlScrollBar>(0);
+    const unsigned short oldScrollPos = scrollbar->getScrollPos();
+    const float oldScrollFraction = scrollbar->getScrollFraction();
 
     const unsigned selection = servertable->getSelection().value_or(0u);
     int sortColumn = servertable->getSortColumn();
@@ -340,12 +343,20 @@ void dskLobby::LC_ServerList(const LobbyServerList& servers)
     else
         servertable->sortRows(sortColumn, direction);
     servertable->setSelection(selection);
+    const unsigned pageSize = scrollbar->getPageSize();
+    const unsigned maxScrollPos = servertable->getNumRows() > pageSize ? servertable->getNumRows() - pageSize : 0u;
+    const auto newScrollPos = static_cast<unsigned short>(std::min<unsigned>(oldScrollPos, maxScrollPos));
+    scrollbar->setScrollPos(newScrollPos);
+    scrollbar->setScrollFraction(newScrollPos < maxScrollPos ? oldScrollFraction : 0.f);
 }
 
 void dskLobby::LC_PlayerList(const LobbyPlayerList& players)
 {
     auto* playertable = getCtrl<ctrlTable>(ID_tblPlayers);
     bool first = playertable->getNumRows() == 0;
+    auto* scrollbar = playertable->getCtrl<ctrlScrollBar>(0);
+    const unsigned short oldScrollPos = scrollbar->getScrollPos();
+    const float oldScrollFraction = scrollbar->getScrollFraction();
 
     if((playertable->getNumRows() > 0) && (playertable->getNumRows() < players.size()))
     {
@@ -374,6 +385,11 @@ void dskLobby::LC_PlayerList(const LobbyPlayerList& players)
     else
         playertable->sortRows(sortColumn, direction);
     playertable->setSelection(selection);
+    const unsigned pageSize = scrollbar->getPageSize();
+    const unsigned maxScrollPos = playertable->getNumRows() > pageSize ? playertable->getNumRows() - pageSize : 0u;
+    const auto newScrollPos = static_cast<unsigned short>(std::min<unsigned>(oldScrollPos, maxScrollPos));
+    scrollbar->setScrollPos(newScrollPos);
+    scrollbar->setScrollFraction(newScrollPos < maxScrollPos ? oldScrollFraction : 0.f);
 }
 
 void dskLobby::LC_ServerInfo(const LobbyServerInfo&)

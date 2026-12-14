@@ -15,6 +15,8 @@
 #include "iwConnecting.h"
 #include "network/GameClient.h"
 #include "ogl/FontStyle.h"
+#include "touch/PageConnect.h"
+#include "touch/TouchUi.h"
 #include "gameData/const_gui_ids.h"
 #include "liblobby/LobbyClient.h"
 #include "s25util/StringConversion.h"
@@ -65,8 +67,22 @@ iwDirectIPConnect::iwDirectIPConnect(ServerType serverType)
     addTextButton(ID_btBack, DrawPoint(155, 240), Extent(125, 22), TextureColor::Red1, _("Back"), NormalFont);
 
     host->setFocus();
+    if(touch::isTouchDevice())
+        host->showScreenKeyboard();
     host->setText(SETTINGS.server.lastIP);
     port->setText(SETTINGS.server.localPort);
+
+    // Touch devices: window or full screen page with fields and buttons for fingers
+    const touch::ConnectSpec spec{{{touch::directIpConnectIpTextId, touch::directIpConnectIpEditId, false},
+                                   {touch::directIpConnectPortTextId, touch::directIpConnectPortEditId, false},
+                                   {touch::directIpConnectPasswordTextId, touch::directIpConnectPasswordEditId, false},
+                                   {touch::directIpConnectIpv6TextId, touch::directIpConnectIpv6GroupId, true}},
+                                  touch::directIpConnectStatusId,
+                                  touch::directIpConnectConnectId,
+                                  0,
+                                  touch::directIpConnectBackId,
+                                  /*backAlwaysShown=*/true};
+    touch::setupConnectWindow(*this, spec, /*addBack=*/false);
 }
 
 void iwDirectIPConnect::msgEditChange(const unsigned /*ctrl_id*/)
@@ -79,8 +95,22 @@ void iwDirectIPConnect::msgEditEnter(const unsigned ctrl_id)
 {
     switch(ctrl_id)
     {
-        case ID_edtIp: getCtrl<ctrlEdit>(ID_edtPort)->setFocus(true); break;
-        case ID_edtPort: getCtrl<ctrlEdit>(ID_edtPw)->setFocus(true); break;
+        case ID_edtIp:
+        {
+            auto* portEdt = getCtrl<ctrlEdit>(ID_edtPort);
+            portEdt->setFocus(true);
+            if(touch::isTouchDevice())
+                portEdt->showScreenKeyboard();
+        }
+        break;
+        case ID_edtPort:
+        {
+            auto* pwEdt = getCtrl<ctrlEdit>(ID_edtPw);
+            pwEdt->setFocus(true);
+            if(touch::isTouchDevice())
+                pwEdt->showScreenKeyboard();
+        }
+        break;
         case ID_edtPw: getCtrl<ctrlEdit>(ID_btConnect)->setFocus(true); break;
     }
 }
@@ -153,7 +183,11 @@ void iwDirectIPConnect::connect(const std::string& hostOrIp, const unsigned shor
     auto* btConnect = getCtrl<ctrlButton>(ID_btConnect);
     VIDEODRIVER.setMousePos(btConnect->getDrawPos() + DrawPoint(btConnect->getSize()) / 2);
     if(hasPwd)
-        getCtrl<ctrlEdit>(ID_edtPw)->setFocus(true);
-    else
+    {
+        auto* pwEdt = getCtrl<ctrlEdit>(ID_edtPw);
+        pwEdt->setFocus(true);
+        if(touch::isTouchDevice())
+            pwEdt->showScreenKeyboard();
+    } else
         msgButtonClick(ID_btConnect);
 }

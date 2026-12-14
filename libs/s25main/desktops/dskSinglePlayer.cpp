@@ -37,16 +37,15 @@ dskSinglePlayer::dskSinglePlayer()
 {
     RTTR_Assert(dskMenuBase::ID_FIRST_FREE <= 3);
 
-    addTextButton(3, DrawPoint(115, 180), Extent(220, 22), TextureColor::Green2, _("Resume last game"), NormalFont);
-    addTextButton(7, DrawPoint(115, 210), Extent(220, 22), TextureColor::Green2, _("Load game"), NormalFont);
+    addMenuButton(3, 180, TextureColor::Green2, _("Resume last game"));
+    addMenuButton(7, 210, TextureColor::Green2, _("Load game"));
 
-    addTextButton(5, DrawPoint(115, 250), Extent(220, 22), TextureColor::Green2, std::string(_("Campaigns")),
-                  NormalFont);
-    addTextButton(6, DrawPoint(115, 280), Extent(220, 22), TextureColor::Green2, _("Unlimited Play"), NormalFont);
+    addMenuButton(5, 250, TextureColor::Green2, std::string(_("Campaigns")));
+    addMenuButton(6, 280, TextureColor::Green2, _("Unlimited Play"));
 
-    addTextButton(4, DrawPoint(115, 320), Extent(220, 22), TextureColor::Green2, _("Play Replay"), NormalFont);
+    addMenuButton(4, 320, TextureColor::Green2, _("Play Replay"));
 
-    addTextButton(8, DrawPoint(115, 390), Extent(220, 22), TextureColor::Red1, _("Back"), NormalFont);
+    addMenuButton(8, 390, TextureColor::Red1, _("Back"));
 
     addImage(11, DrawPoint(20, 20), LOADER.getImageN("logo", 0));
 }

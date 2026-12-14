@@ -13,6 +13,10 @@
 class AddonGui;
 class GlobalGameSettings;
 struct MouseCoords;
+struct ScreenResizeEvent;
+namespace touch {
+class ScrollPanel;
+}
 
 enum class AddonChangeAllowed
 {
@@ -34,18 +38,24 @@ public:
 
 protected:
     void msgButtonClick(unsigned ctrl_id) override;
+    void msgGroupButtonClick(unsigned group_id, unsigned ctrl_id) override;
     void msgOptionGroupChange(unsigned ctrl_id, unsigned selection) override;
     void msgScrollChange(unsigned ctrl_id, unsigned short position) override;
     bool msgWheelUp(const MouseCoords& mc) override;
     bool msgWheelDown(const MouseCoords& mc) override;
+    void msgScreenResize(const ScreenResizeEvent& sr) override;
 
 private:
+    /// The list of addons on touch devices: pixel precise scrolling with momentum
+    touch::ScrollPanel* panel_ = nullptr;
     /// settings we edit in this window
     GlobalGameSettings& ggs;
     AddonChangeAllowed policy_;
     std::vector<AddonId> whitelistedAddons_;
     std::vector<std::unique_ptr<AddonGui>> addonGuis_;
 
+    /// Place the window and its controls for the current screen size
+    void layout();
     /// Aktualisiert die Addons, die angezeigt werden sollen
     void updateView(AddonGroup selection);
     bool isReadOnly(AddonId) const;

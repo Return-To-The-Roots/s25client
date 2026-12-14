@@ -10,6 +10,7 @@
 #include "iwHelp.h"
 #include "ogl/FontStyle.h"
 #include "ogl/glArchivItem_Bitmap.h"
+#include "touch/TouchUi.h"
 #include "world/GameWorldView.h"
 #include "world/MapBase.h"
 #include "gameData/BuildingConsts.h"
@@ -65,8 +66,9 @@ void iwBuildingSite::msgButtonClick(const unsigned ctrl_id)
 void iwBuildingSite::msgPaintAfter()
 {
     IngameWindow::msgPaintAfter();
-    // Baukosten zeichnen
-    DrawPoint curPos = getDrawPos() + DrawPoint(getSize().x / 2, 60);
+    // Baukosten zeichnen (with the coordinates of the classic window if it has the skin of the touch UI)
+    touch::SkinDrawScope scope(*this);
+    DrawPoint curPos = getDrawPos() + DrawPoint(touch::classicSize(*this).x / 2, 60);
     for(unsigned char i = 0; i < 2; ++i)
     {
         unsigned waresCount = 0;

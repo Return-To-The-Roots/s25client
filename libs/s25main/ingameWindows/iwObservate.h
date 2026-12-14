@@ -10,6 +10,7 @@
 
 class GameWorldView;
 struct MouseCoords;
+struct ScreenResizeEvent;
 
 /// Observing window (shows a part of the world in an extra window)
 class iwObservate : public IngameWindow
@@ -43,6 +44,14 @@ private:
     bool msgRightDown(const MouseCoords& mc) override;
     bool msgRightUp(const MouseCoords& mc) override;
     void msgTimer(unsigned ctrl_id) override;
+    void msgScreenResize(const ScreenResizeEvent& sr) override;
+    /// Index (0 small, 1 medium, 2 big) of the current size of the window
+    unsigned getSizeIndex() const;
+    /// Does the window with the size of the index fit on the screen? (With the skin of the touch UI the sizes are
+    /// larger, a narrow screen has no space for the big ones)
+    bool sizeFitsOnScreen(unsigned sizeIdx) const;
+    /// Change the size of the window to the one of the index
+    void changeSize(unsigned sizeIdx);
     /// Move view to the object we currently follow, return true if it can still be found
     bool moveToFollowedObj();
     bool moveToFollowedObj(MapPoint ptToCheck);
