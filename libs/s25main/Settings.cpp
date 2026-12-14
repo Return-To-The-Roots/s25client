@@ -4,6 +4,7 @@
 
 #include "Settings.h"
 #include "DrawPoint.h"
+#include "PlatformFeatures.h"
 #include "RTTR_Version.h"
 #include "RttrConfig.h"
 #include "driver/VideoInterface.h"
@@ -103,7 +104,7 @@ void Settings::loadDefaults()
     } else
     {
         video.windowedSize = video.fullscreenSize = VIDEODRIVER.MinWindowSize;
-        video.displayMode = DisplayMode::Windowed;
+        video.displayMode = platform::hasDisplayModes ? DisplayMode::Windowed : DisplayMode::BorderlessWindow;
     }
     video.framerate = 0; // Special value for HW vsync
     video.vbo = true;
@@ -257,6 +258,8 @@ void Settings::load()
               iniVideo->getValue("fullscreen", false) ? DisplayMode::Fullscreen : DisplayMode::Windowed;
         }
         video.displayMode.resizeable = !iniVideo->getValue("lock_window_size", false);
+        if(!platform::hasDisplayModes)
+            video.displayMode = DisplayMode::BorderlessWindow;
         video.framerate = iniVideo->getValue("framerate", 0);
         video.vbo = iniVideo->getBoolValue("vbo");
         video.sharedTextures = iniVideo->getBoolValue("shared_textures");

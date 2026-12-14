@@ -10,6 +10,7 @@
 #include "mygettext/mygettext.h"
 #include "libsiedler2/ArchivItem_Ini.h"
 #include "libsiedler2/ArchivItem_Text.h"
+#include "s25util/System.h"
 #include <algorithm>
 
 static bool operator<(const Language& o1, const Language& o2) noexcept
@@ -75,6 +76,17 @@ unsigned Languages::size()
 
 void Languages::setLanguage(const std::string& lang_code)
 {
+    if(lang_code.empty())
+    {
+        // Empty lang_code selects the system language (languages.txt entry 0).
+        // On platforms where POSIX LANG is not set (e.g. iOS), the launcher provides the OS language here.
+        const std::string sysLang = System::getEnvVar("RTTR_SYSTEM_LANGUAGE");
+        if(!sysLang.empty())
+        {
+            mygettext::setlocale(LC_ALL, sysLang.c_str());
+            return;
+        }
+    }
     mygettext::setlocale(LC_ALL, lang_code.c_str());
 }
 

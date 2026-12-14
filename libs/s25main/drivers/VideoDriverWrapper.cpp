@@ -262,6 +262,13 @@ bool VideoDriverWrapper::run()
     return videodriver->messageLoop();
 }
 
+bool VideoDriverWrapper::runMainLoop(bool (*step)(void*), void* userdata)
+{
+    if(!videodriver)
+        return false;
+    return videodriver->runMainLoop(step, userdata);
+}
+
 Extent VideoDriverWrapper::calcPreferredTextureSize(const Extent& minSize) const
 {
     return Extent(helpers::roundToNextPowerOfTwo(minSize.x), helpers::roundToNextPowerOfTwo(minSize.y));

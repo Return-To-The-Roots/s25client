@@ -51,6 +51,8 @@
 #endif
 #ifdef __ANDROID__
 #    include <SDL.h> // For the sdl android entry point function (SDL_main)
+#elif defined(RTTR_IOS_SDL_MAIN)
+#    include <SDL_main.h> // Renames main to SDL_main which is called by the iOS app
 #endif
 
 namespace bfs = boost::filesystem;
@@ -84,6 +86,10 @@ struct RttrExitException : std::exception
 namespace {
 void waitForEnter()
 {
+#ifdef RTTR_IOS_SDL_MAIN
+    // No interactive terminal on iOS; waiting for stdin would leave the app frozen after a crash.
+    return;
+#endif
     static bool waited = false;
     if(waited)
         return;
@@ -461,12 +467,16 @@ int runProgram(po::variables_map& options)
         }
 
         // Hauptschleife
-
-        while(gameManager.run())
-        {
+        const auto step = [](void* userdata) -> bool {
+            const bool keepRunning = static_cast<GameManager*>(userdata)->run();
 #ifndef _WIN32
             killme = false;
 #endif // !_WIN32
+            return keepRunning;
+        };
+        if(!VIDEODRIVER.runMainLoop(step, &gameManager))
+        {
+            while(step(&gameManager)) {}
         }
 
         // Spiel beenden

@@ -6,8 +6,10 @@
 #include "RttrConfig.h"
 #include "files.h"
 #include "languages.h"
+#include "mygettext/mygettext.h"
 #include "libsiedler2/ArchivItem_Ini.h"
 #include "s25util/StringConversion.h"
+#include "s25util/System.h"
 #include <rttr/test/LocaleResetter.hpp>
 #include <rttr/test/LogAccessor.hpp>
 #include <boost/test/unit_test.hpp>
@@ -142,6 +144,32 @@ BOOST_AUTO_TEST_CASE(IniValues)
         BOOST_TEST_REQUIRE(ini.getIntValue("int") == 123456);
         BOOST_TEST_REQUIRE(ini.getIntValue("string") == 123456);
     }
+}
+
+BOOST_AUTO_TEST_CASE(SystemLanguageEnvFallback)
+{
+    struct EnvRestore
+    {
+        bool hadVar = System::envVarExists("RTTR_SYSTEM_LANGUAGE");
+        std::string oldVal = System::getEnvVar("RTTR_SYSTEM_LANGUAGE");
+        // LCOV_EXCL_START
+        ~EnvRestore()
+        {
+            if(hadVar)
+                System::setEnvVar("RTTR_SYSTEM_LANGUAGE", oldVal);
+            else
+                System::removeEnvVar("RTTR_SYSTEM_LANGUAGE");
+            LANGUAGES.setLanguage("en");
+        }
+        // LCOV_EXCL_STOP
+    } guard;
+
+    System::setEnvVar("RTTR_SYSTEM_LANGUAGE", "de");
+    LANGUAGES.setLanguage("");
+    BOOST_TEST(std::string(mygettext::setlocale(LC_ALL, nullptr)) == "de");
+
+    LANGUAGES.setLanguage("fr");
+    BOOST_TEST(std::string(mygettext::setlocale(LC_ALL, nullptr)) == "fr");
 }
 
 BOOST_AUTO_TEST_SUITE_END()

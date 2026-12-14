@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "AppLifecycleEvent.h"
 #include "KeyEvent.h"
 #include "MouseCoords.h"
 #include <boost/config.hpp>
@@ -26,4 +27,7 @@ public:
     virtual void msgKeyDown(const KeyEvent& ke) = 0;
 
     virtual void windowResized() = 0;
+
+    /// The app was moved to the background or foreground (mobile systems only)
+    virtual void msgAppLifecycle(AppLifecycleEvent /*event*/) {}
 };
