@@ -39,5 +39,4 @@ helpers::OptionalEnum<BuildingType> getMineBuildingType(ResourceType resourceTyp
 unsigned getRemainingMineResources(const GameWorld& world, MapPoint pos, ResourceType resourceType);
 unsigned getS4LikeMineProductionChance(unsigned remainingMatchingResources);
 MineResourceBehavior getMineResourceBehavior(const GlobalGameSettings& settings, BuildingType buildingType);
-/// True if mines of the given type reduce their deposit while producing
 bool isMineResourceDepletable(const GlobalGameSettings& settings, BuildingType buildingType);

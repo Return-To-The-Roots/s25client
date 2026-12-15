@@ -47,14 +47,6 @@ struct MineProductionFixture : WorldWithGCExecution1P
     static constexpr unsigned s4LikeComparisonGFs = 5000;
     // Resource stores the amount of a single node in 4 bits, so this is the largest deposit a node can hold.
     static constexpr uint8_t maxResourceAmount = 15;
-    // Slow depletion only changes how often a work cycle reduces the deposit, not the cycle itself. This many wares
-    // give enough samples for the tolerance below, which is tighter than the gap between two neighbouring options:
-    // per produced ware one option depletes 2/3, 1/2, 1/3 or 1/4 of a unit, so at +-10% the accepted ranges of the
-    // depletion counts (133, 100, 67, 50) do not overlap.
-    static constexpr unsigned slowDepletionWares = 200;
-    static constexpr unsigned slowDepletionGFs = 300000;
-    static constexpr unsigned slowDepletionSeed = 5;
-    static constexpr double slowDepletionTolerance = 0.1;
 
     MineProductionFixture()
     {
@@ -81,8 +73,7 @@ struct MineProductionFixture : WorldWithGCExecution1P
 
     static void seedProductionRng(const unsigned seed) { RANDOM.init(seed); }
 
-    // Seeds every node the miner can reach with the maximum amount of the given resource. Long runs need this: a single
-    // node only holds maxResourceAmount units. Returns the total deposit.
+    // Fills every node the miner can reach, as one node is too small for long runs. Returns the total deposit.
     unsigned createDeepDeposit(const MapPoint minePos, const ResourceType resourceType)
     {
         const std::vector<MapPoint> resourcePts = world.getPointsInRadiusWithCenter(minePos, MINER_RADIUS);
@@ -109,16 +100,14 @@ struct NoOutputFallbackCase
     }
 };
 
-// One slow-depletion option: `depletions` out of every `cycles` work cycles reduce the deposit, so a deposit lasts
-// cycles/depletions times as long as with the default behavior.
+// One slow-depletion option and how many times longer a deposit lasts with it than with the default behavior
 struct SlowDepletionCase
 {
     MineResourceBehavior behavior;
-    unsigned depletions;
-    unsigned cycles;
+    double slowdown;
     friend std::ostream& operator<<(std::ostream& os, const SlowDepletionCase& c)
     {
-        return os << "depletes " << c.depletions << " of " << c.cycles;
+        return os << "depletes " << c.slowdown << "x slower";
     }
 };
 } // namespace
@@ -384,8 +373,7 @@ BOOST_FIXTURE_TEST_CASE(CoalMineWorkEverywhereBehaviorProducesWithoutCreatingRes
     BOOST_TEST(world.getNode(minePos).resources.getAmount() == 0u);
 }
 
-// Control for the slow-depletion options: the default behavior still reduces the deposit by exactly one on every
-// produced ware.
+// Control for the slow-depletion options: the default behavior reduces the deposit on every produced ware
 BOOST_FIXTURE_TEST_CASE(CoalMineDefaultReducesDepositOnEveryWare, MineProductionFixture)
 {
     const MapPoint minePos = createMine(BuildingType::CoalMine, Resource(ResourceType::Coal, 3));
@@ -398,17 +386,20 @@ BOOST_FIXTURE_TEST_CASE(CoalMineDefaultReducesDepositOnEveryWare, MineProduction
     BOOST_TEST(world.getNode(minePos).resources.getAmount() == 3u - produced);
 }
 
-// Each slow-depletion option skips a fraction of the depletions, so the same number of produced wares consumes fewer
-// resources the slower the option is. The expected depletion count follows directly from the fraction of the option.
 BOOST_DATA_TEST_CASE_F(MineProductionFixture, SlowDepletionMineConsumesLessResources,
-                       dataset::make(std::array{SlowDepletionCase{MineResourceBehavior::SlowDepletion1_5x, 2, 3},
-                                                SlowDepletionCase{MineResourceBehavior::SlowDepletion2x, 1, 2},
-                                                SlowDepletionCase{MineResourceBehavior::SlowDepletion3x, 1, 3},
-                                                SlowDepletionCase{MineResourceBehavior::SlowDepletion4x, 1, 4}}),
+                       dataset::make(std::array{SlowDepletionCase{MineResourceBehavior::SlowDepletion1_5x, 1.5},
+                                                SlowDepletionCase{MineResourceBehavior::SlowDepletion2x, 2},
+                                                SlowDepletionCase{MineResourceBehavior::SlowDepletion3x, 3},
+                                                SlowDepletionCase{MineResourceBehavior::SlowDepletion4x, 4}}),
                        sample)
 {
-    // Each work cycle consumes a fish, so a long run needs a large supply; helpers are needed to carry fish in and
-    // coal out, otherwise the mine stops after the supplies of the fixture are used up.
+    // At +-10% the accepted depletion counts for 200 wares (133, 100, 67, 50) do not overlap between the options.
+    constexpr unsigned slowDepletionWares = 200;
+    constexpr unsigned slowDepletionGFs = 300000;
+    constexpr unsigned slowDepletionSeed = 5;
+    constexpr double slowDepletionTolerance = 0.1;
+
+    // A long run needs more food than the fixture provides, and helpers to carry it in and the coal out
     GoodsAndPeopleCounts supplies;
     supplies[GoodType::Fish] = slowDepletionWares * 2;
     supplies[Job::Helper] = 4;
@@ -425,7 +416,7 @@ BOOST_DATA_TEST_CASE_F(MineProductionFixture, SlowDepletionMineConsumesLessResou
 
     const unsigned produced = curInventory[GoodType::Coal] - initialCoal;
     const unsigned depleted = deposit - getRemainingMineResources(world, minePos, ResourceType::Coal);
-    const auto expectedDepleted = static_cast<double>(produced) * sample.depletions / sample.cycles;
+    const double expectedDepleted = produced / sample.slowdown;
     BOOST_TEST(depleted < deposit); // the deposit must not run out, else production would stop early
     BOOST_TEST(depleted >= expectedDepleted * (1 - slowDepletionTolerance));
     BOOST_TEST(depleted <= expectedDepleted * (1 + slowDepletionTolerance));
