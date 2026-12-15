@@ -15,7 +15,9 @@ class AddonMineResourceBehaviorBase : public AddonList
 protected:
     AddonMineResourceBehaviorBase(AddonId id, const std::string& name, const std::string& description)
         : AddonList(id, AddonGroup::Economy, name, description,
-                    {_("Default"), _("Inexhaustible"), _("S4-like exhaustion"), _("Work everywhere")},
+                    {_("Default"), _("Inexhaustible"), _("S4-like exhaustion"), _("Work everywhere"),
+                     _("Depletes 1.5x slower"), _("Depletes 2x slower"), _("Depletes 3x slower"),
+                     _("Depletes 4x slower")},
                     static_cast<unsigned>(MineResourceBehavior::Default))
     {}
 };

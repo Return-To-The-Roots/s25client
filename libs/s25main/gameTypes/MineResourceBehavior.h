@@ -20,11 +20,15 @@ enum class MineResourceBehavior
     Default,
     Inexhaustible,
     S4LikeExhaustion,
-    WorkEverywhere
+    WorkEverywhere,
+    SlowDepletion1_5x,
+    SlowDepletion2x,
+    SlowDepletion3x,
+    SlowDepletion4x
 };
 constexpr auto maxEnumValue(MineResourceBehavior)
 {
-    return MineResourceBehavior::WorkEverywhere;
+    return MineResourceBehavior::SlowDepletion4x;
 }
 
 AddonId getMineResourceBehaviorAddonId(BuildingType buildingType);
@@ -35,4 +39,5 @@ helpers::OptionalEnum<BuildingType> getMineBuildingType(ResourceType resourceTyp
 unsigned getRemainingMineResources(const GameWorld& world, MapPoint pos, ResourceType resourceType);
 unsigned getS4LikeMineProductionChance(unsigned remainingMatchingResources);
 MineResourceBehavior getMineResourceBehavior(const GlobalGameSettings& settings, BuildingType buildingType);
+/// True if mines of the given type reduce their deposit while producing
 bool isMineResourceDepletable(const GlobalGameSettings& settings, BuildingType buildingType);

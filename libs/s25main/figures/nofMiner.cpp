@@ -17,6 +17,7 @@
 #include "gameTypes/Resource.h"
 #include "gameData/JobConsts.h"
 #include <algorithm>
+#include <optional>
 #include <vector>
 
 namespace {
@@ -92,6 +93,37 @@ void reduceS4LikeResource(GameWorld& world, const std::vector<MapPoint>& resourc
             return;
         }
     }
+}
+
+// The slow-depletion options skip a fixed fraction of the otherwise automatic depletions: `depletions` out of every
+// `cycles` work cycles reduce the deposit, e.g. 2 of 3 makes a deposit last 1.5x as long. Nothing has to be counted per
+// mine, so no state is added to the savegame.
+struct MineDepletionRate
+{
+    unsigned depletions;
+    unsigned cycles;
+};
+
+std::optional<MineDepletionRate> getMineDepletionRate(const MineResourceBehavior behavior)
+{
+    switch(behavior)
+    {
+        case MineResourceBehavior::SlowDepletion1_5x: return MineDepletionRate{2, 3};
+        case MineResourceBehavior::SlowDepletion2x: return MineDepletionRate{1, 2};
+        case MineResourceBehavior::SlowDepletion3x: return MineDepletionRate{1, 3};
+        case MineResourceBehavior::SlowDepletion4x: return MineDepletionRate{1, 4};
+        default: return std::nullopt;
+    }
+}
+
+// The default behavior does not draw a random value here, so it consumes the random generator exactly as before and
+// replays recorded with it stay valid.
+bool shouldReduceResource(const MineResourceBehavior behavior, const unsigned objId)
+{
+    const std::optional<MineDepletionRate> rate = getMineDepletionRate(behavior);
+    if(!rate)
+        return true;
+    return static_cast<unsigned>(RANDOM.rand(RANDOM_CONTEXT2(objId), rate->cycles)) < rate->depletions;
 }
 } // namespace
 
@@ -193,7 +225,8 @@ bool nofMiner::startWorking()
     }
 
     if(behavior != MineResourceBehavior::S4LikeExhaustion
-       && isMineResourceDepletable(settings, workplace->getBuildingType()))
+       && isMineResourceDepletable(settings, workplace->getBuildingType())
+       && shouldReduceResource(behavior, getObjId()))
         world->reduceResource(resPt);
 
     return nofWorkman::startWorking();

@@ -94,5 +94,5 @@ MineResourceBehavior getMineResourceBehavior(const GlobalGameSettings& settings,
 bool isMineResourceDepletable(const GlobalGameSettings& settings, const BuildingType buildingType)
 {
     const MineResourceBehavior behavior = getMineResourceBehavior(settings, buildingType);
-    return behavior == MineResourceBehavior::Default || behavior == MineResourceBehavior::S4LikeExhaustion;
+    return behavior != MineResourceBehavior::Inexhaustible && behavior != MineResourceBehavior::WorkEverywhere;
 }
