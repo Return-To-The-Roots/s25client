@@ -200,7 +200,22 @@ void GameClient::run()
         if(nwfInfo->isReady())
             onGameStart();
     } else if(state == ClientState::Game)
+    {
         executeGameFrame();
+        // In a replay the speed can be higher than the frame rate: Run all GFs that are due, but limit the time
+        // spent so the screen still gets updated
+        if(replayMode)
+        {
+            constexpr auto maxSimulationTimePerFrame = 30ms;
+            const auto deadline = FramesInfo::UsedClock::now() + maxSimulationTimePerFrame;
+            while(state == ClientState::Game && !framesinfo.isPaused
+                  && FramesInfo::UsedClock::now() - framesinfo.lastTime >= framesinfo.gf_length
+                  && FramesInfo::UsedClock::now() < deadline)
+            {
+                executeGameFrame();
+            }
+        }
+    }
 
     // maximal 10 Pakete verschicken
     mainPlayer.sendMsgs(10);
@@ -1371,7 +1386,11 @@ void GameClient::executeGameFrame()
         // However we allow the simulation to lack behind for a few frames, so if there was a single spike we can still
         // catch up in the next visual frames
         using DurationType = decltype(framesinfo.gf_length);
-        constexpr auto maxLackFrames = 5;
+        constexpr decltype(framesinfo.gf_length.count()) minLackFrames = 5;
+        // At high replay speeds many GFs are run per visual frame, so allow lacking behind for that many
+        constexpr auto maxReplayLag = 100ms;
+        const auto maxLackFrames =
+          replayMode ? std::max(minLackFrames, maxReplayLag / framesinfo.gf_length) : minLackFrames;
 
         RTTR_Assert(framesinfo.gf_length > DurationType::zero());
         const auto maxFrameTime = framesinfo.gf_length - DurationType(1);
@@ -1554,6 +1573,8 @@ bool GameClient::startReplay(const boost::filesystem::path& path)
     }
 
     replayinfo->nextGF = replayinfo->replay.readGF();
+    if(game)
+        ReplayTimeline::addPostBoxes(game->world_);
 
     return true;
 }
@@ -1609,7 +1630,7 @@ void GameClient::serverLost()
  *
  *  @param[in] dest_gf Zielgameframe
  */
-void GameClient::skipGF(unsigned gf, GameWorldView& gwv)
+void GameClient::skipGF(unsigned gf, GameWorldView& gwv, const std::function<void()>& drawOverlay)
 {
     if(gf <= getGFNumber())
         return;
@@ -1629,10 +1650,15 @@ void GameClient::skipGF(unsigned gf, GameWorldView& gwv)
         gf = std::min(gf, getLastReplayGF() + 1u);
     skiptogf = gf;
 
+    // Show the progress regularly, but spend at most about a fifth of the time drawing
+    constexpr unsigned minDrawIntervalMs = 100;
+    constexpr unsigned drawTimeFactor = 4;
+    unsigned nextDrawTicks = 0;
     // GFs überspringen
     for(unsigned i = getGFNumber(); i < skiptogf; ++i)
     {
-        if(i % 1000 == 0)
+        const unsigned drawStartTicks = VIDEODRIVER.getTickCount();
+        if(drawStartTicks >= nextDrawTicks)
         {
             RoadBuildState road;
             road.mode = RoadBuildMode::Disabled;
@@ -1645,8 +1671,13 @@ void GameClient::skipGF(unsigned gf, GameWorldView& gwv)
             nwfString % getGFNumber() % (gf - i) % (i * 100 / gf);
             LargeFont->draw(DrawPoint(VIDEODRIVER.getRenderSize() / 2u), nwfString.str(), FontStyle::CENTER,
                             COLOR_YELLOW);
+            if(drawOverlay)
+                drawOverlay();
 
             VIDEODRIVER.swapBuffers();
+            const unsigned drawEndTicks = VIDEODRIVER.getTickCount();
+            nextDrawTicks =
+              drawEndTicks + std::max(minDrawIntervalMs, (drawEndTicks - drawStartTicks) * drawTimeFactor);
         }
         executeGameFrame();
     }
@@ -1750,6 +1781,11 @@ bool GameClient::isReplayFOWDisabled() const
 unsigned GameClient::getLastReplayGF() const
 {
     return replayinfo ? replayinfo->replay.getLastGF() : 0u;
+}
+
+const ReplayTimeline* GameClient::getReplayTimeline() const
+{
+    return (replayMode && replayinfo) ? &replayinfo->timeline : nullptr;
 }
 
 bool GameClient::addGC(gc::GameCommandPtr gc)

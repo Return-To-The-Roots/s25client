@@ -4,6 +4,7 @@
 
 #include "GameEvent.h"
 #include "PointOutput.h"
+#include "ReplayTimeline.h"
 #include "Ware.h"
 #include "buildings/nobBaseWarehouse.h"
 #include "buildings/nobMilitary.h"
@@ -525,6 +526,35 @@ BOOST_FIXTURE_TEST_CASE(ConquerBld, AttackFixture<>)
     {
         BOOST_TEST_REQUIRE(world.getNode(pt).owner == curPlayer + 1u);
     }
+}
+
+BOOST_FIXTURE_TEST_CASE(ReplayTimelineRecordsFirstAttack, AttackFixture<>)
+{
+    ReplayTimeline::addPostBoxes(world);
+    ReplayTimeline timeline;
+    addSoldiers(milBld0Pos, 1, 5);
+    addSoldiers(milBld1Pos, 1, Job::Private);
+
+    this->Attack(milBld1Pos, 1, false);
+    // The attack is recognized when the first attacker reaches the flag of the attacked building
+    const unsigned distance = world.calcDistance(milBld0Pos, milBld1Pos);
+    RTTR_EXEC_TILL(distance * 20 + 400, (timeline.update(world), !timeline.getEvents().empty()));
+    BOOST_TEST_REQUIRE(timeline.getEvents().size() == 1u);
+    const ReplayEvent& event = timeline.getEvents().front();
+    BOOST_TEST((event.type == ReplayEvent::Type::FirstAttack));
+    BOOST_TEST(event.player == curPlayer);
+    BOOST_TEST(event.otherPlayer == 1u);
+    BOOST_TEST(event.pos == milBld1Pos);
+    BOOST_TEST(event.gf == this->em.getCurrentGF());
+    BOOST_TEST(!timeline.getStatistics().empty());
+
+    // Further attackers of the same player on the same enemy are no new event
+    for(unsigned i = 0; i < 500; ++i)
+    {
+        this->em.executeNextGF();
+        timeline.update(world);
+    }
+    BOOST_TEST(timeline.getEvents().size() == 1u);
 }
 
 BOOST_FIXTURE_TEST_CASE(ArmoredSoldierLosesArmorInFight, AttackFixture<>)

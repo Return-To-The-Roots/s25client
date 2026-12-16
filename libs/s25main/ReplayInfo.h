@@ -5,6 +5,7 @@
 #pragma once
 
 #include "Replay.h"
+#include "ReplayTimeline.h"
 #include <boost/filesystem/path.hpp>
 #include <optional>
 #include <string>
@@ -20,4 +21,6 @@ struct ReplayInfo
     std::optional<unsigned> nextGF;
     /// FoW deactivated?
     bool allVisible = false;
+    /// Events and statistics collected while playing
+    ReplayTimeline timeline;
 };

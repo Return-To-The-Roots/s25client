@@ -4,6 +4,7 @@
 
 #define BOOST_TEST_MODULE RTTR_AutoplayTest
 #include "HeadlessReplay.h"
+#include "ReplayTimeline.h"
 #include "Timer.h"
 #include "helpers/chronoIO.h"
 #include "ogl/glAllocator.h"
@@ -73,4 +74,43 @@ BOOST_AUTO_TEST_CASE(PlaySeaReplay)
     // 300k GFs run (+ a bit)
     const boost::filesystem::path replayPath = rttr::test::rttrBaseDir / "tests" / "testData" / "SeaMap300kGfs.rpl";
     playReplay(replayPath);
+}
+
+BOOST_AUTO_TEST_CASE(Timeline200kReplay)
+{
+    const boost::filesystem::path replayPath = rttr::test::rttrBaseDir / "tests" / "testData" / "200kGFs.rpl";
+    HeadlessReplay replay(replayPath);
+    ReplayTimeline::addPostBoxes(replay.getWorld());
+    ReplayTimeline timeline;
+    BOOST_TEST_REQUIRE(replay.run([&](const HeadlessReplay& r) { timeline.update(r.getWorld()); }));
+
+    const auto& statistics = timeline.getStatistics();
+    BOOST_TEST_REQUIRE(statistics.size() > 2u);
+    BOOST_TEST(statistics.front().gf == replay.getStartGF() + 1u);
+    for(size_t i = 1; i < statistics.size(); ++i)
+        BOOST_TEST(statistics[i - 1].gf < statistics[i].gf);
+
+    // 7 AIs on a big map attack each other
+    const auto& events = timeline.getEvents();
+    unsigned numAttacks = 0;
+    for(size_t i = 0; i < events.size(); ++i)
+    {
+        const ReplayEvent& event = events[i];
+        if(i > 0)
+            BOOST_TEST(events[i - 1].gf <= event.gf);
+        if(event.type != ReplayEvent::Type::FirstAttack)
+            continue;
+        ++numAttacks;
+        BOOST_TEST(event.player != event.otherPlayer);
+        BOOST_TEST(event.pos.isValid());
+        // Only the first attack of each player on another one is reported
+        for(size_t j = 0; j < i; ++j)
+        {
+            BOOST_TEST(!(events[j].type == ReplayEvent::Type::FirstAttack && events[j].player == event.player
+                         && events[j].otherPlayer == event.otherPlayer));
+        }
+    }
+    BOOST_TEST(numAttacks > 0u);
+    std::cout << "Timeline of " << replayPath.filename() << ": " << numAttacks << " first attacks, "
+              << events.size() - numAttacks << " defeats" << std::endl;
 }

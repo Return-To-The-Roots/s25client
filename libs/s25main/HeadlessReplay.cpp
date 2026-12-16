@@ -50,6 +50,11 @@ const GameWorld& HeadlessReplay::getWorld() const
     return game_->world_;
 }
 
+GameWorld& HeadlessReplay::getWorld()
+{
+    return game_->world_;
+}
+
 unsigned HeadlessReplay::getCurrentGF() const
 {
     return game_->em_->getCurrentGF();
