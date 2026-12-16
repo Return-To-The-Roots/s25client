@@ -131,10 +131,11 @@ nofFarmhand::PointQuality nofForester::getPointQuality(const MapPoint pt, bool /
             return PointQuality::NotPossible;
     }
 
-    // es dürfen außerdem keine Gebäude rund um den Baum stehen
+    // No buildings or granite next to the tree
     for(const MapPoint nb : world->getNeighbours(pt))
     {
-        if(world->getNO(nb)->getType() == NodalObjectType::Building)
+        const NodalObjectType nbType = world->getNO(nb)->getType();
+        if(nbType == NodalObjectType::Building || nbType == NodalObjectType::Granite)
             return PointQuality::NotPossible;
     }
 
