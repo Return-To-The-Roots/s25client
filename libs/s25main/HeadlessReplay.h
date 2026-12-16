@@ -27,6 +27,7 @@ public:
     const Replay& getReplay() const { return replay_; }
     const Game& getGame() const { return *game_; }
     const GameWorld& getWorld() const;
+    GameWorld& getWorld();
     bool isFromSavegame() const { return mapInfo_.savegame != nullptr; }
     /// GF the replay starts at: 0, or where the savegame it was started from left off
     unsigned getStartGF() const { return startGF_; }

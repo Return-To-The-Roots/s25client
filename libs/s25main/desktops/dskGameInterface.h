@@ -143,6 +143,7 @@ protected:
     void toggleFoW();              // Switch Fog of War mode if possible
     void disableFoW(bool hideFOW); // Set Fog of War mode if possible
     void showPersistentWindowsAfterSwitch();
+    std::unique_ptr<IngameWindow> createReplayControl();
 
     PostBox& getPostBox();
     std::shared_ptr<const Game> game_;

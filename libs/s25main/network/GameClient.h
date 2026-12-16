@@ -20,6 +20,7 @@
 #include "gameTypes/TeamTypes.h"
 #include "gameTypes/VisualSettings.h"
 #include "s25util/Singleton.h"
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -40,6 +41,7 @@ class SavedFile;
 enum class ConnectState;
 struct CreateServerInfo;
 struct PlayerGameCommands;
+class ReplayTimeline;
 struct ReplayInfo;
 
 enum class ClientState
@@ -150,6 +152,8 @@ public:
     bool isReplayFOWDisabled() const;
     /// Gibt Replay-Ende (GF) zurück
     unsigned getLastReplayGF() const;
+    /// Events and statistics of the replay collected up to the current GF, nullptr if not in replay mode
+    const ReplayTimeline* getReplayTimeline() const;
     /// Wandelt eine GF-Angabe in eine Zeitangabe um (HH:MM:SS oder MM:SS wenn Stunden = 0)
     std::string formatGFTime(unsigned gf) const override;
 
@@ -161,7 +165,8 @@ public:
     /// Is tournament mode activated (0 if not)? Returns the durations of the tournament mode in gf otherwise
     unsigned getTournamentModeDuration() const;
 
-    void skipGF(unsigned gf, GameWorldView& gwv);
+    /// In replay mode drawOverlay is called to draw on top of the map while skipping
+    void skipGF(unsigned gf, GameWorldView& gwv, const std::function<void()>& drawOverlay = {});
 
     /// Changes the player ingame (for replay or debugging)
     void changePlayerIngame(unsigned char playerId1, unsigned char playerId2);

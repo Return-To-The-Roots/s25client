@@ -51,6 +51,7 @@
 #include "ingameWindows/iwMusicPlayer.h"
 #include "ingameWindows/iwOptionsWindow.h"
 #include "ingameWindows/iwPostWindow.h"
+#include "ingameWindows/iwReplayControl.h"
 #include "ingameWindows/iwRoadWindow.h"
 #include "ingameWindows/iwSave.h"
 #include "ingameWindows/iwSettings.h"
@@ -226,6 +227,8 @@ void dskGameInterface::setActive(bool activate)
             GAMECLIENT.onGameStart();
 
             showPersistentWindowsAfterSwitch();
+            if(GAMECLIENT.isReplayModeOn())
+                WINDOWMANAGER.showAfterSwitch(createReplayControl());
         }
     }
 }
@@ -254,6 +257,11 @@ void dskGameInterface::disableFoW(const bool hideFOW)
     // Notify viewer and minimap to recalculate the visibility
     worldViewer.recalcAllColors();
     minimap.updateAll();
+}
+
+std::unique_ptr<IngameWindow> dskGameInterface::createReplayControl()
+{
+    return std::make_unique<iwReplayControl>(gwv, [this](bool hideFoW) { disableFoW(hideFoW); });
 }
 
 void dskGameInterface::showPersistentWindowsAfterSwitch()
@@ -930,6 +938,10 @@ bool dskGameInterface::msgKeyDown(const KeyEvent& ke)
         case 'q': // Quit game (dialog)
             if(ke.alt)
                 WINDOWMANAGER.toggleWindow(std::make_unique<iwEndgame>());
+            return true;
+        case 'r': // Replay controls
+            if(GAMECLIENT.isReplayModeOn())
+                WINDOWMANAGER.toggleWindow(createReplayControl());
             return true;
         case 's': // Show/hide productivity overlay
             gwv.toggleShowProductivity();

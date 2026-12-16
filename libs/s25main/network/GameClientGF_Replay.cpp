@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "Game.h"
 #include "GameManager.h"
 #include "ReplayInfo.h"
 #include "ReplayPlayback.h"
@@ -45,6 +46,7 @@ void GameClient::executeGameFrameReplay()
 
     // Run game simulation
     nextGF(result.executedGameCommands);
+    replayinfo->timeline.update(game->world_);
 
     // Check for game end
     if(curGF == replayinfo->replay.getLastGF())
