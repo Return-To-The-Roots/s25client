@@ -4,12 +4,17 @@
 
 #include "ai/AIResource.h"
 #include "helpers/EnumRange.h"
+#include "random/Random.h"
 #include "gameTypes/GameTypesOutput.h"
+#include "gameTypes/MineResourceBehavior.h"
 #include "gameTypes/Resource.h"
 #include <boost/preprocessor/seq/for_each.hpp>
 #include <boost/preprocessor/stringize.hpp>
 #include <boost/preprocessor/variadic/to_seq.hpp>
 #include <boost/test/unit_test.hpp>
+#include <array>
+#include <cmath>
+#include <utility>
 
 BOOST_AUTO_TEST_SUITE(GameTypes)
 
@@ -149,6 +154,56 @@ BOOST_AUTO_TEST_CASE(CanUseBqWOrks)
                     BOOST_TEST(canUseBq(bqIs, bqWanted) == bqAllowed[bqIs][bqWanted]);
                 }
         }
+}
+
+BOOST_AUTO_TEST_CASE(OnlySlowDepletionDrawsForMineResourceReduction)
+{
+    // Existing behaviors must not consume random values, else their replays would desync
+    constexpr unsigned objId = 1;
+    for(const auto behavior : helpers::EnumRange<MineResourceBehavior>{})
+    {
+        BOOST_TEST_CONTEXT("Behavior: " << rttr::enumCast(behavior))
+        {
+            RANDOM.init(0);
+            const unsigned checksumBefore = RANDOM.getChecksum();
+            const bool reduces = shouldReduceMineResource(behavior, objId);
+            const bool isSlowDepletion = behavior >= MineResourceBehavior::SlowDepletion1_5x;
+            BOOST_TEST((RANDOM.getChecksum() != checksumBefore) == isSlowDepletion);
+            if(!isSlowDepletion)
+                BOOST_TEST(reduces);
+        }
+    }
+}
+
+BOOST_AUTO_TEST_CASE(SlowDepletionReducesAtConfiguredRate)
+{
+    constexpr unsigned numCycles = 10000;
+    // At 5 standard deviations a correct rate fails for practically no seed, and the ranges of the options stay apart
+    constexpr double toleranceInStdDevs = 5;
+    constexpr unsigned objId = 1;
+    const std::array<std::pair<MineResourceBehavior, double>, 4> slowdowns{
+      {{MineResourceBehavior::SlowDepletion1_5x, 1.5},
+       {MineResourceBehavior::SlowDepletion2x, 2},
+       {MineResourceBehavior::SlowDepletion3x, 3},
+       {MineResourceBehavior::SlowDepletion4x, 4}}};
+    RANDOM.init(0);
+    for(const auto& [behavior, slowdown] : slowdowns)
+    {
+        BOOST_TEST_CONTEXT("Depletes " << slowdown << "x slower")
+        {
+            unsigned numReductions = 0;
+            for(unsigned i = 0; i < numCycles; ++i)
+            {
+                if(shouldReduceMineResource(behavior, objId))
+                    ++numReductions;
+            }
+            const double reduceChance = 1 / slowdown;
+            const double expected = numCycles * reduceChance;
+            const double tolerance = toleranceInStdDevs * std::sqrt(numCycles * reduceChance * (1 - reduceChance));
+            BOOST_TEST(numReductions >= expected - tolerance);
+            BOOST_TEST(numReductions <= expected + tolerance);
+        }
+    }
 }
 
 BOOST_AUTO_TEST_SUITE_END()

@@ -40,3 +40,5 @@ unsigned getRemainingMineResources(const GameWorld& world, MapPoint pos, Resourc
 unsigned getS4LikeMineProductionChance(unsigned remainingMatchingResources);
 MineResourceBehavior getMineResourceBehavior(const GlobalGameSettings& settings, BuildingType buildingType);
 bool isMineResourceDepletable(const GlobalGameSettings& settings, BuildingType buildingType);
+/// Whether a work cycle of a depletable mine reduces its deposit. Only the slow-depletion options draw a random value.
+bool shouldReduceMineResource(MineResourceBehavior behavior, unsigned objId);

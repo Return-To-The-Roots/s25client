@@ -19,6 +19,7 @@
 #include <boost/test/unit_test.hpp>
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <ostream>
 
 namespace dataset = boost::unit_test::data;
@@ -393,11 +394,12 @@ BOOST_DATA_TEST_CASE_F(MineProductionFixture, SlowDepletionMineConsumesLessResou
                                                 SlowDepletionCase{MineResourceBehavior::SlowDepletion4x, 4}}),
                        sample)
 {
-    // At +-10% the accepted depletion counts for 200 wares (133, 100, 67, 50) do not overlap between the options.
+    // This only checks that the options reach the mine, SlowDepletionReducesAtConfiguredRate checks the rates.
+    // At 5 standard deviations the result does not depend on the seed or on other users of the RNG.
     constexpr unsigned slowDepletionWares = 200;
     constexpr unsigned slowDepletionGFs = 300000;
     constexpr unsigned slowDepletionSeed = 5;
-    constexpr double slowDepletionTolerance = 0.1;
+    constexpr double toleranceInStdDevs = 5;
 
     // A long run needs more food than the fixture provides, and helpers to carry it in and the coal out
     GoodsAndPeopleCounts supplies;
@@ -416,10 +418,13 @@ BOOST_DATA_TEST_CASE_F(MineProductionFixture, SlowDepletionMineConsumesLessResou
 
     const unsigned produced = curInventory[GoodType::Coal] - initialCoal;
     const unsigned depleted = deposit - getRemainingMineResources(world, minePos, ResourceType::Coal);
-    const double expectedDepleted = produced / sample.slowdown;
+    // Each counted ware is one completed cycle, and the next cycle only starts after the ware reached the flag
+    const double reduceChance = 1 / sample.slowdown;
+    const double expectedDepleted = produced * reduceChance;
+    const double tolerance = toleranceInStdDevs * std::sqrt(produced * reduceChance * (1 - reduceChance));
     BOOST_TEST(depleted < deposit); // the deposit must not run out, else production would stop early
-    BOOST_TEST(depleted >= expectedDepleted * (1 - slowDepletionTolerance));
-    BOOST_TEST(depleted <= expectedDepleted * (1 + slowDepletionTolerance));
+    BOOST_TEST(depleted >= expectedDepleted - tolerance);
+    BOOST_TEST(depleted <= expectedDepleted + tolerance);
 }
 
 // Regression test: the out-of-resources notification was moved from nofWorkman::findPointWithResource into its

@@ -94,22 +94,6 @@ void reduceS4LikeResource(GameWorld& world, const std::vector<MapPoint>& resourc
     }
 }
 
-// The slow-depletion options reduce the deposit on `depletions` of every `cycles` work cycles, without per-mine state.
-// The other behaviors draw no random value here, so their replays stay valid.
-bool shouldReduceResource(const MineResourceBehavior behavior, const unsigned objId)
-{
-    const auto reducesOn = [objId](const unsigned depletions, const unsigned cycles) {
-        return static_cast<unsigned>(RANDOM.rand(RANDOM_CONTEXT2(objId), cycles)) < depletions;
-    };
-    switch(behavior)
-    {
-        case MineResourceBehavior::SlowDepletion1_5x: return reducesOn(2, 3);
-        case MineResourceBehavior::SlowDepletion2x: return reducesOn(1, 2);
-        case MineResourceBehavior::SlowDepletion3x: return reducesOn(1, 3);
-        case MineResourceBehavior::SlowDepletion4x: return reducesOn(1, 4);
-        default: return true;
-    }
-}
 } // namespace
 
 nofMiner::nofMiner(const MapPoint pos, const unsigned char player, nobUsual* workplace)
@@ -211,7 +195,7 @@ bool nofMiner::startWorking()
 
     if(behavior != MineResourceBehavior::S4LikeExhaustion
        && isMineResourceDepletable(settings, workplace->getBuildingType())
-       && shouldReduceResource(behavior, getObjId()))
+       && shouldReduceMineResource(behavior, getObjId()))
         world->reduceResource(resPt);
 
     return nofWorkman::startWorking();
