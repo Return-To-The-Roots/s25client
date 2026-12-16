@@ -163,6 +163,9 @@ BOOST_FIXTURE_TEST_CASE(MineResourceRatingAccountsForS4LikeExhaustion, EmptyWorl
     BOOST_TEST(defaultRating == static_cast<int>(RES_RADIUS[AIResource::Coal]));
     BOOST_TEST(ratingWith(MineResourceBehavior::Inexhaustible) == defaultRating);
     BOOST_TEST(ratingWith(MineResourceBehavior::WorkEverywhere) == defaultRating);
+    for(const auto behavior : {MineResourceBehavior::SlowDepletion1_5x, MineResourceBehavior::SlowDepletion2x,
+                               MineResourceBehavior::SlowDepletion3x, MineResourceBehavior::SlowDepletion4x})
+        BOOST_TEST(ratingWith(behavior) == defaultRating);
 
     // ...only S4-like exhaustion lowers the rating because a nearly depleted deposit produces less over its lifetime.
     const int s4LikeRating = ratingWith(MineResourceBehavior::S4LikeExhaustion);

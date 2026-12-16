@@ -20,11 +20,15 @@ enum class MineResourceBehavior
     Default,
     Inexhaustible,
     S4LikeExhaustion,
-    WorkEverywhere
+    WorkEverywhere,
+    SlowDepletion1_5x,
+    SlowDepletion2x,
+    SlowDepletion3x,
+    SlowDepletion4x
 };
 constexpr auto maxEnumValue(MineResourceBehavior)
 {
-    return MineResourceBehavior::WorkEverywhere;
+    return MineResourceBehavior::SlowDepletion4x;
 }
 
 AddonId getMineResourceBehaviorAddonId(BuildingType buildingType);
@@ -36,3 +40,5 @@ unsigned getRemainingMineResources(const GameWorld& world, MapPoint pos, Resourc
 unsigned getS4LikeMineProductionChance(unsigned remainingMatchingResources);
 MineResourceBehavior getMineResourceBehavior(const GlobalGameSettings& settings, BuildingType buildingType);
 bool isMineResourceDepletable(const GlobalGameSettings& settings, BuildingType buildingType);
+/// Whether a work cycle of a depletable mine reduces its deposit. Only the slow-depletion options draw a random value.
+bool shouldReduceMineResource(MineResourceBehavior behavior, unsigned objId);

@@ -5,6 +5,7 @@
 #include "MineResourceBehavior.h"
 #include "GlobalGameSettings.h"
 #include "addons/const_addons.h"
+#include "random/Random.h"
 #include "world/GameWorld.h"
 #include "gameTypes/BuildingType.h"
 #include "gameTypes/GoodTypes.h"
@@ -94,5 +95,22 @@ MineResourceBehavior getMineResourceBehavior(const GlobalGameSettings& settings,
 bool isMineResourceDepletable(const GlobalGameSettings& settings, const BuildingType buildingType)
 {
     const MineResourceBehavior behavior = getMineResourceBehavior(settings, buildingType);
-    return behavior == MineResourceBehavior::Default || behavior == MineResourceBehavior::S4LikeExhaustion;
+    return behavior != MineResourceBehavior::Inexhaustible && behavior != MineResourceBehavior::WorkEverywhere;
+}
+
+// The slow-depletion options reduce the deposit on `depletions` of every `cycles` work cycles, without per-mine state.
+// The other behaviors draw no random value here, so their replays stay valid.
+bool shouldReduceMineResource(const MineResourceBehavior behavior, const unsigned objId)
+{
+    const auto reducesOn = [objId](const unsigned depletions, const unsigned cycles) {
+        return static_cast<unsigned>(RANDOM.rand(RANDOM_CONTEXT2(objId), cycles)) < depletions;
+    };
+    switch(behavior)
+    {
+        case MineResourceBehavior::SlowDepletion1_5x: return reducesOn(2, 3);
+        case MineResourceBehavior::SlowDepletion2x: return reducesOn(1, 2);
+        case MineResourceBehavior::SlowDepletion3x: return reducesOn(1, 3);
+        case MineResourceBehavior::SlowDepletion4x: return reducesOn(1, 4);
+        default: return true;
+    }
 }

@@ -93,6 +93,7 @@ void reduceS4LikeResource(GameWorld& world, const std::vector<MapPoint>& resourc
         }
     }
 }
+
 } // namespace
 
 nofMiner::nofMiner(const MapPoint pos, const unsigned char player, nobUsual* workplace)
@@ -193,7 +194,8 @@ bool nofMiner::startWorking()
     }
 
     if(behavior != MineResourceBehavior::S4LikeExhaustion
-       && isMineResourceDepletable(settings, workplace->getBuildingType()))
+       && isMineResourceDepletable(settings, workplace->getBuildingType())
+       && shouldReduceMineResource(behavior, getObjId()))
         world->reduceResource(resPt);
 
     return nofWorkman::startWorking();

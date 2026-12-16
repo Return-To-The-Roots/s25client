@@ -11,6 +11,7 @@
 #include "worldFixtures/WorldWithGCExecution.h"
 #include "gameTypes/MineNoOutputFallback.h"
 #include "gameTypes/MineResourceBehavior.h"
+#include "gameData/JobConsts.h"
 #include "gameData/ToolConsts.h"
 #include <rttr/test/LogAccessor.hpp>
 #include <boost/test/data/monomorphic.hpp>
@@ -18,6 +19,7 @@
 #include <boost/test/unit_test.hpp>
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <ostream>
 
 namespace dataset = boost::unit_test::data;
@@ -44,6 +46,8 @@ struct MineProductionFixture : WorldWithGCExecution1P
     // mine (many resources -> high chance) reliably completes a depleting cycle. Only the resource amount differs.
     static constexpr unsigned s4LikeComparisonSeed = 2;
     static constexpr unsigned s4LikeComparisonGFs = 5000;
+    // Resource stores the amount of a single node in 4 bits, so this is the largest deposit a node can hold.
+    static constexpr uint8_t maxResourceAmount = 15;
 
     MineProductionFixture()
     {
@@ -69,6 +73,15 @@ struct MineProductionFixture : WorldWithGCExecution1P
     }
 
     static void seedProductionRng(const unsigned seed) { RANDOM.init(seed); }
+
+    // Fills every node the miner can reach, as one node is too small for long runs. Returns the total deposit.
+    unsigned createDeepDeposit(const MapPoint minePos, const ResourceType resourceType)
+    {
+        const std::vector<MapPoint> resourcePts = world.getPointsInRadiusWithCenter(minePos, MINER_RADIUS);
+        for(const MapPoint pt : resourcePts)
+            world.getNodeWriteable(pt).resources = Resource(resourceType, maxResourceAmount);
+        return static_cast<unsigned>(resourcePts.size()) * maxResourceAmount;
+    }
 };
 
 // One S4-like "no output" fallback scenario: a nearly exhausted mine that keeps working but usually mines nothing,
@@ -85,6 +98,17 @@ struct NoOutputFallbackCase
     friend std::ostream& operator<<(std::ostream& os, const NoOutputFallbackCase& c)
     {
         return os << "fallback=" << static_cast<unsigned>(c.fallback);
+    }
+};
+
+// One slow-depletion option and how many times longer a deposit lasts with it than with the default behavior
+struct SlowDepletionCase
+{
+    MineResourceBehavior behavior;
+    double slowdown;
+    friend std::ostream& operator<<(std::ostream& os, const SlowDepletionCase& c)
+    {
+        return os << "depletes " << c.slowdown << "x slower";
     }
 };
 } // namespace
@@ -348,6 +372,59 @@ BOOST_FIXTURE_TEST_CASE(CoalMineWorkEverywhereBehaviorProducesWithoutCreatingRes
     BOOST_TEST(static_cast<unsigned>(world.getNode(minePos).resources.getType())
                == static_cast<unsigned>(ResourceType::Nothing));
     BOOST_TEST(world.getNode(minePos).resources.getAmount() == 0u);
+}
+
+// Control for the slow-depletion options: the default behavior reduces the deposit on every produced ware
+BOOST_FIXTURE_TEST_CASE(CoalMineDefaultReducesDepositOnEveryWare, MineProductionFixture)
+{
+    const MapPoint minePos = createMine(BuildingType::CoalMine, Resource(ResourceType::Coal, 3));
+    const Inventory& curInventory = world.getPlayer(curPlayer).getInventory();
+    const unsigned initialCoal = curInventory[GoodType::Coal];
+
+    RTTR_EXEC_TILL(maxProductionGFs, curInventory[GoodType::Coal] >= initialCoal + 3u);
+
+    const unsigned produced = curInventory[GoodType::Coal] - initialCoal;
+    BOOST_TEST(world.getNode(minePos).resources.getAmount() == 3u - produced);
+}
+
+BOOST_DATA_TEST_CASE_F(MineProductionFixture, SlowDepletionMineConsumesLessResources,
+                       dataset::make(std::array{SlowDepletionCase{MineResourceBehavior::SlowDepletion1_5x, 1.5},
+                                                SlowDepletionCase{MineResourceBehavior::SlowDepletion2x, 2},
+                                                SlowDepletionCase{MineResourceBehavior::SlowDepletion3x, 3},
+                                                SlowDepletionCase{MineResourceBehavior::SlowDepletion4x, 4}}),
+                       sample)
+{
+    // This only checks that the options reach the mine, SlowDepletionReducesAtConfiguredRate checks the rates.
+    // At 5 standard deviations the result does not depend on the seed or on other users of the RNG.
+    constexpr unsigned slowDepletionWares = 200;
+    constexpr unsigned slowDepletionGFs = 300000;
+    constexpr unsigned slowDepletionSeed = 5;
+    constexpr double toleranceInStdDevs = 5;
+
+    // A long run needs more food than the fixture provides, and helpers to carry it in and the coal out
+    GoodsAndPeopleCounts supplies;
+    supplies[GoodType::Fish] = slowDepletionWares * 2;
+    supplies[Job::Helper] = 4;
+    world.getSpecObj<nobBaseWarehouse>(hqPos)->addToInventory(supplies, true);
+
+    ggs.setSelection(AddonId::COALMINE_RESOURCE_BEHAVIOR, static_cast<unsigned>(sample.behavior));
+    const MapPoint minePos = createMine(BuildingType::CoalMine);
+    const unsigned deposit = createDeepDeposit(minePos, ResourceType::Coal);
+    const Inventory& curInventory = world.getPlayer(curPlayer).getInventory();
+    const unsigned initialCoal = curInventory[GoodType::Coal];
+
+    seedProductionRng(slowDepletionSeed);
+    RTTR_EXEC_TILL(slowDepletionGFs, curInventory[GoodType::Coal] >= initialCoal + slowDepletionWares);
+
+    const unsigned produced = curInventory[GoodType::Coal] - initialCoal;
+    const unsigned depleted = deposit - getRemainingMineResources(world, minePos, ResourceType::Coal);
+    // Each counted ware is one completed cycle, and the next cycle only starts after the ware reached the flag
+    const double reduceChance = 1 / sample.slowdown;
+    const double expectedDepleted = produced * reduceChance;
+    const double tolerance = toleranceInStdDevs * std::sqrt(produced * reduceChance * (1 - reduceChance));
+    BOOST_TEST(depleted < deposit); // the deposit must not run out, else production would stop early
+    BOOST_TEST(depleted >= expectedDepleted - tolerance);
+    BOOST_TEST(depleted <= expectedDepleted + tolerance);
 }
 
 // Regression test: the out-of-resources notification was moved from nofWorkman::findPointWithResource into its
