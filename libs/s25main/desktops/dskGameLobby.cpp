@@ -35,6 +35,7 @@
 #include "lua/LuaInterfaceSettings.h"
 #include "network/GameClient.h"
 #include "ogl/FontStyle.h"
+#include "touch/TouchUi.h"
 #include "gameData/GameConsts.h"
 #include "gameData/PortraitConsts.h"
 #include "gameData/const_gui_ids.h"
@@ -126,7 +127,7 @@ Nation nextNation(const Nation value)
 } // namespace
 
 dskGameLobby::dskGameLobby(ServerType serverType, std::shared_ptr<GameLobby> gameLobby, unsigned playerId,
-                           std::unique_ptr<ILobbyClient> lobbyClient)
+                           std::unique_ptr<ILobbyClient> lobbyClient, bool autoStart)
     : Desktop(LOADER.getImageN("setup015", 0)), serverType(serverType), gameLobby_(std::move(gameLobby)),
       localPlayerId_(playerId), lobbyClient_(std::move(lobbyClient)), hasCountdown_(false), wasActivated(false),
       gameChat(nullptr), lobbyChat(nullptr), lobbyChatTabAnimId(0), localChatTabAnimId(0)
@@ -134,6 +135,8 @@ dskGameLobby::dskGameLobby(ServerType serverType, std::shared_ptr<GameLobby> gam
     // If no lobby don't do anything else
     if(!gameLobby_)
         return;
+
+    autoStart_ = autoStart;
 
     const bool loadLua = !GAMECLIENT.getLuaFilePath().empty();
 
@@ -537,6 +540,12 @@ void dskGameLobby::updatePlayerRow(const unsigned row)
         changeReady(row, player.isReady);
         changeColor(row, player.color);
     }
+    // Fields that are no buttons (own row, savegames) must be as high as the buttons in the other rows
+    for(const unsigned id : {ID_btPlayerState, ID_btNation, ID_btColor, ID_btTeam})
+    {
+        if(auto* ctrl = group->getCtrl<Window>(id))
+            touch::forceMinHeight(*ctrl);
+    }
     group->setActive(isActive());
 }
 
@@ -549,6 +558,14 @@ void dskGameLobby::msgPaintBefore()
     // Chatfenster Fokus geben
     if(!isSinglePlayer())
         getCtrl<ctrlEdit>(ID_edtChatMsg)->setFocus();
+
+    if(autoStart_)
+    {
+        autoStart_ = false;
+        // Nobody is here to answer questions about the settings
+        forceOptions = true;
+        msgButtonClick(ID_btStartGame);
+    }
 }
 
 void dskGameLobby::msgGroupButtonClick(const unsigned group_id, const unsigned ctrl_id)

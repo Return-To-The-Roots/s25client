@@ -10,6 +10,7 @@
 #include "TextFormatSetter.h"
 #include "animation/AnimationManager.h"
 #include "ogl/FontStyle.h"
+#include "touch/ControlState.h"
 #include "gameTypes/BuildingType.h"
 #include "gameTypes/Nation.h"
 #include "gameTypes/TextureColor.h"
@@ -322,6 +323,9 @@ private:
     bool isInMouseRelay;
     ControlMap childIdToWnd_; /// Controls contained in this window, mapped by their ID
     AnimationManager animations_;
+    /// Touch layout of this control (empty without RTTR_TOUCH_UI)
+    touch::ControlState touch_;
+    friend struct touch::WindowAccess;
 };
 
 template<typename T>
@@ -335,6 +339,7 @@ T* Window::addCtrl(std::unique_ptr<T> ctrl)
     childIdToWnd_.emplace(ctrl->getID(), std::move(ctrl));
 
     ctrlPtr->setActive(active_);
+    touch::onControlAdded(*this, *ctrlPtr);
     return ctrlPtr;
 }
 
@@ -348,6 +353,11 @@ template<typename T>
 const T* Window::getCtrl(unsigned id) const
 {
     auto it = childIdToWnd_.find(id);
+#ifdef RTTR_TOUCH_UI
+    // A scroll panel may hold the control for this window (touch::Adopt)
+    if(it == childIdToWnd_.end())
+        return dynamic_cast<const T*>(touch::findAdoptedCtrl(*this, id));
+#endif
     if(it == childIdToWnd_.end())
         return nullptr;
 
@@ -364,6 +374,13 @@ std::vector<T*> Window::getCtrls()
         if(ctrl)
             result.push_back(ctrl);
     }
+#ifdef RTTR_TOUCH_UI
+    for(Window* wnd : touch::adoptedCtrls(*this))
+    {
+        if(T* ctrl = dynamic_cast<T*>(wnd))
+            result.push_back(ctrl);
+    }
+#endif
     return result;
 }
 
@@ -377,5 +394,12 @@ std::vector<const T*> Window::getCtrls() const
         if(ctrl)
             result.push_back(ctrl);
     }
+#ifdef RTTR_TOUCH_UI
+    for(const Window* wnd : touch::adoptedCtrls(*this))
+    {
+        if(const T* ctrl = dynamic_cast<const T*>(wnd))
+            result.push_back(ctrl);
+    }
+#endif
     return result;
 }

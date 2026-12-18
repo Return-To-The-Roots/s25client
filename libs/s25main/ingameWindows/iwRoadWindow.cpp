@@ -29,7 +29,7 @@ iwRoadWindow::iwRoadWindow(GameInterface& gi, bool flagpossible, const Position&
         cancel->setPos(DrawPoint(46, 20));
     }
 
-    VIDEODRIVER.setMousePos(defaultBt->getDrawPos() + DrawPoint(defaultBt->getSize()) / 2);
+    moveCursorTo(defaultBt->getDrawPos() + DrawPoint(defaultBt->getSize()) / 2);
 }
 
 void iwRoadWindow::msgButtonClick(const unsigned ctrl_id)

@@ -6,6 +6,7 @@
 #include "RectOutput.h"
 #include "controls/ctrlDeepening.h"
 #include "controls/ctrlEdit.h"
+#include "controls/ctrlList.h"
 #include "controls/ctrlPreviewMinimap.h"
 #include "controls/ctrlTable.h"
 #include "controls/ctrlText.h"
@@ -16,6 +17,7 @@
 #include "helpers/mathFuncs.h"
 #include "mockupDrivers/MockupVideoDriver.h"
 #include "ogl/glFont.h"
+#include "touch/TouchUi.h"
 #include "uiHelper/uiHelpers.hpp"
 #include "libsiedler2/ArchivItem_Bitmap_Player.h"
 #include "libsiedler2/ArchivItem_Font.h"
@@ -28,6 +30,7 @@
 #include <boost/test/unit_test.hpp>
 #include <Loader.h>
 #include <array>
+#include <helpers/optional_io.h>
 #include <limits>
 #include <numeric>
 
@@ -503,6 +506,23 @@ BOOST_AUTO_TEST_CASE(TableSorting)
     BOOST_TEST(table.getSortColumn() == 3);
     BOOST_TEST(table.getSortDirection() == TableSortDir::Descending);
     BOOST_TEST_CONTEXT("Date column") testRowsEqual({&r6, &r5, &r3, &r2, &r1, &r4});
+}
+
+// Without the touch UI a finger selects a list item right away like the mouse
+BOOST_FIXTURE_TEST_CASE(ListSelectsWhenFingerTouchesIt, uiHelper::Fixture)
+{
+    if constexpr(touch::enabled)
+        return;
+    Window wnd(nullptr, 0, DrawPoint(0, 0));
+    const int lineHeight = NormalFont->getHeight();
+    ctrlList list(&wnd, 1, DrawPoint(0, 0), Extent(100, 4 + 5 * lineHeight), TextureColor::Green1, NormalFont);
+    for(int i = 0; i < 20; i++)
+        list.addItem(std::to_string(i));
+    MouseCoords mc(DrawPoint(10, 2 + 2 * lineHeight + 1));
+    mc.ldown = true;
+    mc.num_tfingers = 1;
+    list.msgLeftDown(mc);
+    BOOST_TEST(list.getSelection() == 2u);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

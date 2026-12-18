@@ -6,6 +6,11 @@
 
 #include "IngameWindow.h"
 #include "mapGenerator/MapSettings.h"
+#ifdef RTTR_TOUCH_UI
+#    include <boost/filesystem/path.hpp>
+#    include <functional>
+#    include <utility>
+#endif
 
 /// Window to configure parameters used for random map generation
 class iwMapGenerator : public IngameWindow
@@ -52,8 +57,21 @@ public:
 
     void msgButtonClick(unsigned ctrl_id) override;
 
+#ifdef RTTR_TOUCH_UI
+    /// The settings as they are shown, without changing the settings of the map selection
+    rttr::mapGenerator::MapSettings getShownSettings();
+    /// Called after Apply with the path of a map made with these settings, or an empty path if there is none yet
+    void setOnApplied(std::function<void(const boost::filesystem::path&)> onApplied)
+    {
+        onApplied_ = std::move(onApplied);
+    }
+#endif
+
 private:
     rttr::mapGenerator::MapSettings& mapSettings;
+#ifdef RTTR_TOUCH_UI
+    std::function<void(const boost::filesystem::path&)> onApplied_;
+#endif
 
     /// Reset the UI to the values of @ref mapSettings
     void reset();

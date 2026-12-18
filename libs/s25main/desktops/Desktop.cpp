@@ -11,6 +11,7 @@
 #include "helpers/toString.h"
 #include "ogl/FontStyle.h"
 #include "ogl/glArchivItem_Bitmap.h"
+#include "touch/TouchUi.h"
 #include <RescaleWindowProp.h>
 #include <limits>
 
@@ -35,11 +36,12 @@ Desktop::~Desktop() = default;
 
 void Desktop::drawImpl()
 {
+    touch::onDesktopDraw(*this);
     unsigned curFPS = VIDEODRIVER.getFPS();
     if(curFPS != lastFPS_)
         updateFps(curFPS);
 
-    if(background)
+    if(background && !touch::drawBackground(*this, *background))
         background->drawFull(getDrawRect());
 
     Window::drawImpl();
@@ -53,6 +55,7 @@ void Desktop::msgScreenResize(const ScreenResizeEvent& sr)
     auto* fpsDisplay = getCtrl<ctrlText>(fpsDisplayId);
     if(fpsDisplay)
         fpsDisplay->setPos(scale(fpsDisplayPos));
+    touch::onDesktopResized(*this);
 }
 
 void Desktop::setFpsDisplay(bool show)

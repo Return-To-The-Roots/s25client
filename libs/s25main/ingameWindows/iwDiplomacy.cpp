@@ -17,6 +17,7 @@
 #include "network/GameClient.h"
 #include "ogl/FontStyle.h"
 #include "ogl/glArchivItem_Bitmap.h"
+#include "touch/TouchUi.h"
 #include "world/GameWorldBase.h"
 #include "world/GameWorldViewer.h"
 #include "gameData/const_gui_ids.h"
@@ -31,6 +32,12 @@ const unsigned short CELL_HEIGHT = 60;
 const unsigned short SPACE_HEIGHT = 10;
 /// Abstand vom Rand der Zeilen
 const unsigned short LINE_DISTANCE_TO_MARGINS = 20;
+/// Breite des Fensters. On touch devices the window is narrower (the rows end after the treaties), so it fits on a
+/// phone with large controls
+static unsigned windowWidth()
+{
+    return touch::isTouchDevice() ? 340 : 500;
+}
 /// Größe der Pingfelder
 const Extent PING_FIELD_SIZE(40, 22);
 /// Position der Pingfelder vom linken Rand aus (relativ zur Mitte)
@@ -41,9 +48,10 @@ const unsigned short TREATIES_POS = 240;
 const unsigned short TREATIE_BUTTON_SPACE = 20;
 
 iwDiplomacy::iwDiplomacy(const GameWorldViewer& gwv, GameCommandFactory& gcFactory)
-    : IngameWindow(CGI_DIPLOMACY, IngameWindow::posLastOrCenter,
-                   Extent(500, FIRST_LINE_Y + gwv.getWorld().getNumPlayers() * (CELL_HEIGHT + SPACE_HEIGHT) + 20),
-                   _("Diplomacy"), LOADER.getImageN("resource", 41)),
+    : IngameWindow(
+      CGI_DIPLOMACY, IngameWindow::posLastOrCenter,
+      Extent(windowWidth(), FIRST_LINE_Y + gwv.getWorld().getNumPlayers() * (CELL_HEIGHT + SPACE_HEIGHT) + 20),
+      _("Diplomacy"), LOADER.getImageN("resource", 41)),
       gwv(gwv), gcFactory(gcFactory)
 {
     // "Header" der Tabelle
@@ -102,9 +110,10 @@ void iwDiplomacy::msgPaintBefore()
     constexpr helpers::EnumArray<unsigned, PactState> PACT_COLORS = {COLOR_RED, COLOR_YELLOW, COLOR_GREEN};
 
     IngameWindow::msgPaintBefore();
-    // Die farbigen Zeilen malen
+    // Die farbigen Zeilen malen (with the coordinates of the classic window if it has the skin of the touch UI)
+    touch::SkinDrawScope scope(*this);
     DrawPoint curPos = getDrawPos() + DrawPoint(LINE_DISTANCE_TO_MARGINS, FIRST_LINE_Y);
-    Rect curRect(curPos, Extent(getSize().x - 2 * LINE_DISTANCE_TO_MARGINS, CELL_HEIGHT));
+    Rect curRect(curPos, Extent(windowWidth() - 2 * LINE_DISTANCE_TO_MARGINS, CELL_HEIGHT));
     for(unsigned i = 0; i < gwv.getWorld().getNumPlayers(); ++i)
     {
         // Rechtecke in Spielerfarbe malen mit entsprechender Transparenz

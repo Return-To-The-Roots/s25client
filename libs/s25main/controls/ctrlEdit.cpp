@@ -11,6 +11,7 @@
 #include "helpers/containerUtils.h"
 #include "ogl/FontStyle.h"
 #include "ogl/glFont.h"
+#include "touch/TouchUi.h"
 #include "s25util/StringConversion.h"
 #include "s25util/fileFuncs.h"
 #include <s25util/utf8.h>
@@ -82,6 +83,8 @@ void ctrlEdit::setFocus(bool focus)
     if(focus_ != focus)
     {
         focus_ = focus;
+        if(!focus_)
+            useScreenKeyboard_ = false;
         txtCtrl->setTextColor(focus_ ? 0xFFFFA000 : COLOR_YELLOW);
         if(focus && getParent())
         {
@@ -171,6 +174,8 @@ inline void ctrlEdit::cursorRight()
 void ctrlEdit::drawImpl()
 {
     Window::drawImpl();
+    if(focus_ && useScreenKeyboard_ && !externalKeyboardManaged_ && !isDisabled_)
+        VIDEODRIVER.requestTextInput(touch::areaAboveKeyboard(*this));
     // Alle 500ms Cursor für 500ms anzeigen
     if(focus_ && !isDisabled_ && VIDEODRIVER.getTickCount() % 1000 < 500)
     {
@@ -235,6 +240,9 @@ void ctrlEdit::notify()
 void ctrlEdit::resize(const Extent& newSize)
 {
     Window::resize(newSize);
+    // The text field fills the whole control
+    if(touch::enabled)
+        txtCtrl->resize(newSize);
     updateInternalText();
 }
 
@@ -244,6 +252,12 @@ void ctrlEdit::resize(const Extent& newSize)
 bool ctrlEdit::msgLeftDown(const MouseCoords& mc)
 {
     setFocus(isPointInRect(mc.pos, getDrawRect()));
+    // Tapping a text field shows the on-screen keyboard (again)
+    if(focus_ && touch::isFinger(mc) && !externalKeyboardManaged_)
+    {
+        useScreenKeyboard_ = true;
+        VIDEODRIVER.restartTextInput();
+    }
     return false; // "Unhandled" so other edits can handle this too and set their focus accordingly
 }
 

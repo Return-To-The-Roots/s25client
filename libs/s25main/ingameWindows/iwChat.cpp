@@ -8,6 +8,7 @@
 #include "controls/ctrlOptionGroup.h"
 #include "helpers/MaxEnumValue.h"
 #include "network/GameClient.h"
+#include "touch/TouchUi.h"
 #include "gameData/const_gui_ids.h"
 
 namespace {
@@ -20,6 +21,7 @@ iwChat::iwChat(Window* parent)
 {
     // Eingabefeld für Chattext
     addEdit(0, DrawPoint(20, 30), Extent(260, 22), TextureColor::Grey, NormalFont);
+    touch::onChatCreated(*this, *getCtrl<ctrlEdit>(0));
 
     ctrlOptionGroup* group = addOptionGroup(1, GroupSelectType::Check);
     // "Alle"
@@ -40,6 +42,13 @@ void iwChat::msgPaintBefore()
 {
     IngameWindow::msgPaintBefore();
     getCtrl<ctrlEdit>(0)->setFocus();
+    touch::onChatPaint(*getCtrl<ctrlEdit>(0));
+}
+
+void iwChat::msgButtonClick(const unsigned ctrl_id)
+{
+    if(ctrl_id == ID_btSend)
+        sendAndClose();
 }
 
 void iwChat::msgOptionGroupChange(const unsigned /*ctrl_id*/, unsigned selection)
@@ -50,6 +59,11 @@ void iwChat::msgOptionGroupChange(const unsigned /*ctrl_id*/, unsigned selection
 }
 
 void iwChat::msgEditEnter(const unsigned /*ctrl_id*/)
+{
+    sendAndClose();
+}
+
+void iwChat::sendAndClose()
 {
     close();
 

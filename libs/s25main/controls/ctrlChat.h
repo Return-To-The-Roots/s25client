@@ -5,6 +5,7 @@
 #pragma once
 
 #include "Window.h"
+#include "touch/Scroller.h"
 #include "variant.h"
 #include <vector>
 struct MouseCoords;
@@ -68,6 +69,7 @@ private:
 
     TextureColor tc;    /// Hintergrundtextur.
     const glFont* font; /// Schriftart.
+    touch::Scroller touchScroller_;
 
     std::vector<RawChatLine> raw_chat_lines; /// Chatzeilen, noch nicht umgebrochen
     std::vector<ChatLine> chat_lines;        /// Chatzeilen

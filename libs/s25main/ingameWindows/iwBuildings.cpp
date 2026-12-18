@@ -24,6 +24,7 @@
 #include "iwTempleBuilding.h"
 #include "ogl/FontStyle.h"
 #include "ogl/glFont.h"
+#include "touch/TouchUi.h"
 #include "world/GameWorldBase.h"
 #include "world/GameWorldView.h"
 #include "world/GameWorldViewer.h"
@@ -108,7 +109,10 @@ void iwBuildings::msgPaintAfter()
     BuildingCount bc = gwv.getViewer().getPlayer().getBuildingRegister().getBuildingNums();
 
     // Anzahlen unter die Gebäude schreiben
-    DrawPoint rowPos = getDrawPos() + bldContentOffset + DrawPoint(0, font_distance_y);
+    // The window may have the skin of the touch UI: the icons are placed with a zoom
+    const Extent spacing(touch::skinLength(*this, iconSpacing.x), touch::skinLength(*this, iconSpacing.y));
+    DrawPoint rowPos =
+      getDrawPos() + touch::skinPos(*this, DrawPoint(bldContentOffset) + DrawPoint(0, font_distance_y));
     for(unsigned y = 0; y < helpers::divCeil(bts.size(), 4); ++y)
     {
         DrawPoint curPos = rowPos;
@@ -119,9 +123,9 @@ void iwBuildings::msgPaintAfter()
 
             fmt % bc.buildings[bts[y * 4 + x]] % bc.buildingSites[bts[y * 4 + x]];
             NormalFont->draw(curPos, fmt.str(), FontStyle::CENTER, COLOR_YELLOW);
-            curPos.x += iconSpacing.x;
+            curPos.x += spacing.x;
         }
-        rowPos.y += iconSpacing.y;
+        rowPos.y += spacing.y;
     }
 }
 

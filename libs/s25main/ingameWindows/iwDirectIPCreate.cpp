@@ -13,6 +13,8 @@
 #include "desktops/dskSelectMap.h"
 #include "network/CreateServerInfo.h"
 #include "ogl/FontStyle.h"
+#include "touch/PageConnect.h"
+#include "touch/TouchUi.h"
 #include "gameData/const_gui_ids.h"
 
 iwDirectIPCreate::iwDirectIPCreate(ServerType server_type)
@@ -53,7 +55,21 @@ iwDirectIPCreate::iwDirectIPCreate(ServerType server_type)
 
     name->setText(SETTINGS.lobby.name + _("'s Game"));
     name->setFocus();
+    if(touch::isTouchDevice())
+        name->showScreenKeyboard();
     port->setText(SETTINGS.server.localPort);
+
+    // Touch devices: window or full screen page with fields and buttons for fingers
+    const touch::ConnectSpec spec{{{touch::directIpCreateNameTextId, touch::directIpCreateNameEditId, false},
+                                   {touch::directIpCreatePortTextId, touch::directIpCreatePortEditId, false},
+                                   {touch::directIpCreatePasswordTextId, touch::directIpCreatePasswordEditId, false},
+                                   {touch::directIpCreateIpv6TextId, touch::directIpCreateIpv6GroupId, true}},
+                                  touch::directIpCreateStatusId,
+                                  touch::directIpCreateStartId,
+                                  0,
+                                  touch::directIpCreateBackId,
+                                  /*backAlwaysShown=*/true};
+    touch::setupConnectWindow(*this, spec, /*addBack=*/false);
 }
 
 /**
@@ -80,6 +96,8 @@ void iwDirectIPCreate::msgEditEnter(const unsigned ctrl_id)
         {
             name->setFocus(false);
             port->setFocus(true);
+            if(touch::isTouchDevice())
+                port->showScreenKeyboard();
             pass->setFocus(false);
         }
         break;
@@ -128,6 +146,8 @@ void iwDirectIPCreate::msgButtonClick(const unsigned ctrl_id)
             {
                 setText(_("Please enter a name for the game"), COLOR_RED, false);
                 edtName->setFocus(true);
+                if(touch::isTouchDevice())
+                    edtName->showScreenKeyboard();
                 edtPort->setFocus(false);
                 edtPw->setFocus(false);
                 break;
@@ -138,6 +158,8 @@ void iwDirectIPCreate::msgButtonClick(const unsigned ctrl_id)
                 setText(_("Invalid port. The valid port-range is 1 to 65535!"), COLOR_RED, false);
                 edtName->setFocus(false);
                 edtPort->setFocus(true);
+                if(touch::isTouchDevice())
+                    edtPort->showScreenKeyboard();
                 edtPw->setFocus(false);
                 break;
             }
@@ -181,6 +203,8 @@ void iwDirectIPCreate::LC_Status_Error(const std::string& error)
     auto* pass = getCtrl<ctrlEdit>(5);
 
     name->setFocus(true);
+    if(touch::isTouchDevice())
+        name->showScreenKeyboard();
     port->setFocus(false);
     pass->setFocus(false);
 

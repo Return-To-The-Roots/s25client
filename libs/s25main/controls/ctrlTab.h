@@ -28,6 +28,11 @@ public:
     ctrlGroup* getGroup(unsigned tabId);
     /// Gibt aktuell ausgewählte Tab-Gruppe zürck
     ctrlGroup* getCurrentGroup() { return getGroup(getCurrentTab()); }
+    /// Sets the sizes of the tab buttons and of the strip in their lower part (the buttons are 36x45 pixels and the
+    /// strip is 13 pixels high at 32 pixels from the top as long as nothing else is set). imageAreaHeight is the height
+    /// of the upper part of a button in which its image is centered, 0 for the whole button. Does not move the buttons
+    /// that were added already
+    void setMetrics(const Extent& tabSize, unsigned stripTop, unsigned stripHeight, unsigned imageAreaHeight = 0);
 
     void msgGroupButtonClick(unsigned group_id, unsigned ctrl_id) override;
     void msgGroupEditEnter(unsigned group_id, unsigned ctrl_id) override;
@@ -59,6 +64,8 @@ protected:
 private:
     unsigned short tab_count;
     unsigned short tab_selection;
+    Extent tabSize_;
+    unsigned stripTop_, stripHeight_, imageAreaHeight_;
 
     std::array<unsigned, 20> tabs; //-V730_NOINIT
 };

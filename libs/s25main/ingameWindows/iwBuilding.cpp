@@ -18,6 +18,7 @@
 #include "ogl/FontStyle.h"
 #include "ogl/glArchivItem_Bitmap.h"
 #include "ogl/glFont.h"
+#include "touch/TouchUi.h"
 #include "world/GameWorldBase.h"
 #include "world/GameWorldView.h"
 #include "gameData/BuildingConsts.h"
@@ -112,6 +113,8 @@ void iwBuilding::msgPaintAfter()
     if(BuildingProperties::isMine(building->getBuildingType()))
     {
         // Bei Bergwerken sieht die Nahrungsanzeige ein wenig anders aus (3x 2)
+        // (With the coordinates of the classic window if the window has the skin of the touch UI)
+        touch::SkinDrawScope scope(*this);
 
         // "Schwarzer Rahmen"
         drawRectangle(Rect(getDrawPos() + DrawPoint(40, 60), Extent(144, 24)), 0x80000000);
@@ -127,26 +130,30 @@ void iwBuilding::msgPaintAfter()
         }
     } else
     {
-        DrawPoint curPos = getDrawPos() + DrawPoint(getSize().x / 2, 60);
+        DrawPoint curPos = getDrawPos() + DrawPoint(touch::classicSize(*this).x / 2, 60);
         for(unsigned char i = 0; i < bldWorkDesk.waresNeeded.size(); ++i)
         {
             const unsigned waresCount = bldWorkDesk.numSpacesPerWare;
-
-            // "Schwarzer Rahmen"
-            DrawPoint waresPos = curPos - DrawPoint(24 * waresCount / 2, 0);
-            drawRectangle(Rect(waresPos, Extent(24 * waresCount, 24)), 0x80000000);
-            waresPos += DrawPoint(12, 12);
-
-            for(unsigned char z = 0; z < waresCount; ++z)
             {
-                LOADER.getWareTex(bldWorkDesk.waresNeeded[i])
-                  ->drawFull(waresPos, (z < building->getNumWares(i) ? COLOR_WHITE : 0xFF404040));
-                waresPos.x += 24;
+                touch::SkinDrawScope scope(*this);
+
+                // "Schwarzer Rahmen"
+                DrawPoint waresPos = curPos - DrawPoint(24 * waresCount / 2, 0);
+                drawRectangle(Rect(waresPos, Extent(24 * waresCount, 24)), 0x80000000);
+                waresPos += DrawPoint(12, 12);
+
+                for(unsigned char z = 0; z < waresCount; ++z)
+                {
+                    LOADER.getWareTex(bldWorkDesk.waresNeeded[i])
+                      ->drawFull(waresPos, (z < building->getNumWares(i) ? COLOR_WHITE : 0xFF404040));
+                    waresPos.x += 24;
+                }
             }
 
             std::stringstream text;
             text << (unsigned)building->getNumWares(i) << "/" << waresCount;
-            NormalFont->draw(curPos + DrawPoint(0, 12), text.str(), FontStyle::CENTER | FontStyle::VCENTER);
+            NormalFont->draw(touch::skinPosAbs(*this, curPos + DrawPoint(0, 12)), text.str(),
+                             FontStyle::CENTER | FontStyle::VCENTER);
             curPos.y += 29;
         }
     }

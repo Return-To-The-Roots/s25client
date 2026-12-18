@@ -3,20 +3,26 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "VideoDriverWrapper.h"
+#include "DynamicFramerate.h"
 #include "FrameCounter.h"
+#include "PlatformFeatures.h"
 #include "RTTR_Version.h"
 #include "WindowManager.h"
 #include "driver/VideoInterface.h"
 #include "helpers/containerUtils.h"
+#include "helpers/mathFuncs.h"
 #include "helpers/roundToNextPow2.h"
 #include "mygettext/mygettext.h"
 #include "ogl/DummyRenderer.h"
 #include "ogl/OpenGLRenderer.h"
 #include "openglCfg.hpp"
+#include "touch/TouchUi.h"
 #include "s25util/Log.h"
 #include "s25util/error.h"
 #include <glad/glad.h>
+#include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <ctime>
 #if !defined(NDEBUG) && defined(HAVE_MEMCHECK_H)
 #    include <valgrind/memcheck.h>
@@ -99,6 +105,13 @@ bool VideoDriverWrapper::createScreen(const VideoMode size, const DisplayMode di
         return false;
     }
 
+    if(const int maxDisplayFramerate = videodriver->getMaxDisplayFramerate(); maxDisplayFramerate > 0)
+    {
+        dynamicFramerate_ = std::make_unique<DynamicFramerate>(maxDisplayFramerate);
+        curDynamicFramerate_ = 0;
+    } else
+        dynamicFramerate_.reset();
+
     // DriverWrapper Initialisieren
     // Extensions laden
     if(!loadAllExtensions())
@@ -125,6 +138,10 @@ bool VideoDriverWrapper::resizeScreen(const VideoMode size, const DisplayMode di
         s25util::fatal_error("No video driver selected!");
         return false;
     }
+
+    // The window fills the screen and follows the device orientation. There is no display mode to change.
+    if(!platform::hasDisplayModes)
+        return true;
 
     const bool result = videodriver->resizeScreen(size, displayMode);
 #ifdef _WIN32
@@ -169,9 +186,38 @@ void VideoDriverWrapper::showErrorMessage(const std::string& title, const std::s
 
 void VideoDriverWrapper::setTargetFramerate(int target)
 {
+    if(dynamicFramerate_)
+        return;
     frameLimiter_->setTargetFramerate(target);
     if(!setHwVSync(target == 0) && target == 0) // Fallback if no HW vsync but was requested
         frameLimiter_->setTargetFramerate(60);
+}
+
+void VideoDriverWrapper::setIdleFramerate(int fps)
+{
+    if(dynamicFramerate_)
+        dynamicFramerate_->setIdleFramerate(fps);
+}
+
+void VideoDriverWrapper::requestHighFramerate()
+{
+    if(dynamicFramerate_)
+        dynamicFramerate_->requestHigh(FrameCounter::clock::now());
+}
+
+void VideoDriverWrapper::updateDynamicFramerate()
+{
+    if(!dynamicFramerate_)
+        return;
+    const int framerate = dynamicFramerate_->getTargetFramerate(FrameCounter::clock::now());
+    if(framerate == curDynamicFramerate_)
+        return;
+    curDynamicFramerate_ = framerate;
+    frameLimiter_->setTargetFramerate(framerate);
+    videodriver->setDisplayFramerate(framerate);
+    static const bool logFramerate = std::getenv("RTTR_LOG_FRAMERATE") != nullptr;
+    if(logFramerate)
+        LOG.write("Framerate: %1% FPS\n") % framerate;
 }
 
 unsigned VideoDriverWrapper::getFPS() const
@@ -239,16 +285,70 @@ void VideoDriverWrapper::swapBuffers()
         s25util::fatal_error("No video driver selected!");
         return;
     }
-    frameLimiter_->sleepTillNextFrame(FrameCounter::clock::now());
+    if(renderingSuspended_)
+        return;
+    updateTextInput();
+    updateDynamicFramerate();
+    // When a native display link drives the loop, it already paces frames to VSync without blocking the run loop
+    if(!managedMainLoop_)
+        frameLimiter_->sleepTillNextFrame(FrameCounter::clock::now());
     videodriver->swapBuffers();
     FrameCounter::clock::time_point now = FrameCounter::clock::now();
     frameLimiter_->update(now);
     frameCtr_->update(now);
 }
 
-void VideoDriverWrapper::clearScreen()
+void VideoDriverWrapper::setKeepScreenOn(bool keepOn)
 {
-    glClear(GL_COLOR_BUFFER_BIT);
+    if(!videodriver || keepScreenOn_ == keepOn)
+        return;
+    keepScreenOn_ = keepOn;
+    videodriver->setKeepScreenOn(keepOn);
+}
+
+void VideoDriverWrapper::setKeepRunningInBackground(bool keepRunning)
+{
+    if(!videodriver || keepRunningInBackground_ == keepRunning)
+        return;
+    keepRunningInBackground_ = keepRunning;
+    videodriver->setKeepRunningInBackground(keepRunning);
+}
+
+void VideoDriverWrapper::setDeferSystemGestures(bool defer)
+{
+    if(!videodriver || deferSystemGestures_ == defer)
+        return;
+    deferSystemGestures_ = defer;
+    videodriver->setDeferSystemGestures(defer);
+}
+
+void VideoDriverWrapper::requestTextInput(const Rect& textArea)
+{
+    textInputRequested_ = true;
+    textInputArea_ = textArea;
+}
+
+void VideoDriverWrapper::updateTextInput()
+{
+    // Only on changes: The user may have hidden the on-screen keyboard, which should then stay hidden
+    if(textInputRequested_ != textInputEnabled_)
+    {
+        videodriver->setTextInput(textInputRequested_, textInputArea_);
+        textInputEnabled_ = textInputRequested_;
+        enabledTextInputArea_ = textInputArea_;
+    } else if(textInputRequested_ && textInputArea_ != enabledTextInputArea_)
+    {
+        // Only update the rect when the field moves (e.g. while the keyboard is hiding), without re-opening it
+        videodriver->updateTextInputRect(textInputArea_);
+        enabledTextInputArea_ = textInputArea_;
+    }
+    textInputRequested_ = false;
+}
+
+void VideoDriverWrapper::clearScreen() const
+{
+    if(!renderingSuspended_)
+        glClear(GL_COLOR_BUFFER_BIT);
 }
 
 bool VideoDriverWrapper::run()
@@ -260,6 +360,16 @@ bool VideoDriverWrapper::run()
     }
 
     return videodriver->messageLoop();
+}
+
+bool VideoDriverWrapper::runMainLoop(bool (*step)(void*), void* userdata)
+{
+    if(!videodriver)
+        return false;
+    managedMainLoop_ = true;
+    const bool handled = videodriver->runMainLoop(step, userdata);
+    managedMainLoop_ = false;
+    return handled;
 }
 
 Extent VideoDriverWrapper::calcPreferredTextureSize(const Extent& minSize) const
@@ -274,17 +384,23 @@ bool VideoDriverWrapper::setHwVSync(bool enabled)
     return wglSwapIntervalEXT(enabled ? 1 : 0) != 0;
 }
 
+static Extent windowToFramebufferSize(const VideoMode windowSize, const float dpiScale)
+{
+    return Extent(helpers::iround<unsigned>(windowSize.width * dpiScale),
+                  helpers::iround<unsigned>(windowSize.height * dpiScale));
+}
+
 void VideoDriverWrapper::renewViewport()
 {
     if(!videodriver->isOpenGL() || !renderer_)
         return;
 
     const Extent renderSize = videodriver->getRenderSize();
-    const VideoMode windowSize = videodriver->getWindowSize();
+    const Extent framebufferSize = windowToFramebufferSize(videodriver->getWindowSize(), videodriver->getDpiScale());
 
     // Set the viewport and scissor area to the entire window
-    glViewport(0, 0, windowSize.width, windowSize.height);
-    glScissor(0, 0, windowSize.width, windowSize.height);
+    glViewport(0, 0, framebufferSize.x, framebufferSize.y);
+    glScissor(0, 0, framebufferSize.x, framebufferSize.y);
 
     // Orthogonale Matrix erstellen
     glMatrixMode(GL_PROJECTION);
@@ -422,7 +538,8 @@ bool VideoDriverWrapper::isTouch()
 
 void VideoDriverWrapper::setMousePos(const Position& newPos)
 {
-    if(!videodriver || !enableMouseWarping)
+    // There is no cursor to move when using a touchscreen
+    if(!videodriver || !enableMouseWarping || (touch::enabled && videodriver->isTouchEvent()))
         return;
 
     videodriver->setMousePos(newPos);
@@ -477,10 +594,13 @@ void* VideoDriverWrapper::getMapPointer() const
 
 VideoMode VideoDriverWrapper::getWindowSize() const
 {
-    // Always return at least MinWindowSize even if real window is smaller
     VideoMode windowSize = videodriver->getWindowSize();
-    windowSize.width = std::max(MinWindowSize.width, windowSize.width);
-    windowSize.height = std::max(MinWindowSize.height, windowSize.height);
+    // Desktop windows must stay at least MinWindowSize. A screen that fills the device can be smaller.
+    if(platform::hasDisplayModes && !touch::isTouchDevice())
+    {
+        windowSize.width = std::max(MinWindowSize.width, windowSize.width);
+        windowSize.height = std::max(MinWindowSize.height, windowSize.height);
+    }
     return windowSize;
 }
 
@@ -489,9 +609,19 @@ Extent VideoDriverWrapper::getRenderSize() const
     return videodriver->getRenderSize();
 }
 
+Extent VideoDriverWrapper::getFramebufferSize() const
+{
+    return windowToFramebufferSize(getWindowSize(), getDpiScale());
+}
+
 DisplayMode VideoDriverWrapper::getDisplayMode() const
 {
     return videodriver->getDisplayMode();
+}
+
+ScreenInsets VideoDriverWrapper::getScreenInsets() const
+{
+    return videodriver->getScreenInsets();
 }
 
 float VideoDriverWrapper::getDpiScale() const

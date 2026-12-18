@@ -40,6 +40,7 @@
 #include "s25util/error.h"
 #include <glad/glad.h>
 #include <boost/format.hpp>
+#include <algorithm>
 #include <cmath>
 #include <optional>
 
@@ -66,7 +67,25 @@ SoundManager& GameWorldView::getSoundMgr()
 void GameWorldView::setNextZoomFactor()
 {
     if(zoomFactor_ == targetZoomFactor_) // == with float is ok here, is explicitly set in last step //-V550
+    {
+        lastZoomTime_.reset();
         return;
+    }
+
+    // Speed and acceleration are per frame, assuming 60 FPS. If the display rate changes (dynamic frame rate), the
+    // steps are scaled by the time since the last frame, so the animation takes the same time at any frame rate
+    float frames = 1.f;
+    if(VIDEODRIVER.hasDynamicFramerate())
+    {
+        const auto now = std::chrono::steady_clock::now();
+        if(lastZoomTime_)
+        {
+            frames = std::chrono::duration<float>(now - *lastZoomTime_).count() * 60.f;
+            frames = std::clamp(frames, 0.f, 6.f); // Don't jump after a long frame
+        }
+        lastZoomTime_ = now;
+        VIDEODRIVER.requestHighFramerate();
+    }
 
     float remainingZoomDiff = targetZoomFactor_ - zoomFactor_;
 
@@ -74,26 +93,26 @@ void GameWorldView::setNextZoomFactor()
     {
         // deceleration towards zero zoom speed
         if(zoomSpeed_ > 0)
-            zoomSpeed_ -= ZOOM_ACCELERATION;
+            zoomSpeed_ -= ZOOM_ACCELERATION * frames;
         else
-            zoomSpeed_ += ZOOM_ACCELERATION;
+            zoomSpeed_ += ZOOM_ACCELERATION * frames;
     } else
     {
         // acceleration to unlimited speed
         if(remainingZoomDiff > 0)
-            zoomSpeed_ += ZOOM_ACCELERATION;
+            zoomSpeed_ += ZOOM_ACCELERATION * frames;
         else
-            zoomSpeed_ -= ZOOM_ACCELERATION;
+            zoomSpeed_ -= ZOOM_ACCELERATION * frames;
     }
 
-    if(std::abs(remainingZoomDiff) < std::abs(zoomSpeed_))
+    if(std::abs(remainingZoomDiff) < std::abs(zoomSpeed_ * frames))
     {
         // last step
         zoomFactor_ = targetZoomFactor_;
         zoomSpeed_ = 0;
     }
 
-    zoomFactor_ = zoomFactor_ + zoomSpeed_;
+    zoomFactor_ = zoomFactor_ + zoomSpeed_ * frames;
     updateEffectiveZoomFactor();
     calcFxLx();
 }
@@ -128,6 +147,19 @@ Position GameWorldView::viewPosToMap(Position pos) const
     return pos;
 }
 
+Position GameWorldView::mapToViewPos(Position pos) const
+{
+    if(effectiveZoomFactor_ != 1.f)
+    {
+        // Undo the centering zoom correction applied by ViewPosToMap
+        PointF diff(size_.x - size_.x / effectiveZoomFactor_, size_.y - size_.y / effectiveZoomFactor_);
+        diff /= 2.f;
+        pos = Position((PointF(pos) - diff) * effectiveZoomFactor_);
+    }
+
+    return pos + origin_;
+}
+
 struct ObjectBetweenLines
 {
     noBase& obj;
@@ -139,11 +171,11 @@ void GameWorldView::draw(const RoadBuildState& rb, const MapPoint selected, bool
 {
     setNextZoomFactor();
 
-    const auto windowSize = VIDEODRIVER.getWindowSize();
+    const auto framebufferSize = VIDEODRIVER.getFramebufferSize();
     const auto& guiScale = VIDEODRIVER.getGuiScale();
     const auto screenOrigin = guiScale.viewToScreen(origin_);
     const auto screenSize = guiScale.viewToScreen(size_);
-    glScissor(screenOrigin.x, windowSize.height - (screenOrigin.y + screenSize.y), screenSize.x, screenSize.y);
+    glScissor(screenOrigin.x, framebufferSize.y - (screenOrigin.y + screenSize.y), screenSize.x, screenSize.y);
 
     int shortestDistToMouse = 100000;
     Position mousePos = VIDEODRIVER.getMousePos();
@@ -252,7 +284,7 @@ void GameWorldView::draw(const RoadBuildState& rb, const MapPoint selected, bool
     }
     glPopMatrix();
 
-    glScissor(0, 0, windowSize.width, windowSize.height);
+    glScissor(0, 0, framebufferSize.x, framebufferSize.y);
 }
 
 void GameWorldView::drawGUI(const RoadBuildState& rb, const TerrainRenderer& terrainRenderer,

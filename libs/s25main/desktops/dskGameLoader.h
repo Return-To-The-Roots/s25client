@@ -22,12 +22,17 @@ public:
     void CI_GameStarted() override;
     void CI_Error(ClientError ce) override;
 
+    bool keepsScreenOn() const override { return true; }
+    bool runsInBackground() const override { return isNetworkGame_; }
+
 private:
     void msgMsgBoxResult(unsigned msgbox_id, MsgboxResult mbr) override;
     void msgTimer(unsigned ctrl_id) override;
     void showErrorMsg(const std::string& error);
 
     unsigned position;
+    /// Like dskGameInterface::RunsInBackground
+    bool isNetworkGame_;
     GameLoader loader_;
     std::unique_ptr<dskGameInterface> gameInterface;
 };

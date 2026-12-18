@@ -6,6 +6,7 @@
 #include "CollisionDetection.h"
 #include "driver/MouseCoords.h"
 #include "drivers/VideoDriverWrapper.h"
+#include "touch/TouchUi.h"
 
 ctrlButton::ctrlButton(Window* parent, unsigned id, const DrawPoint& pos, const Extent& size, TextureColor tc,
                        const std::string& tooltip)
@@ -26,7 +27,8 @@ void ctrlButton::setActive(bool activate)
     Window::setActive(activate);
     if(!activate)
         state = ButtonState::Up;
-    else if(isMouseOver())
+    // A finger is not hovering over the button
+    else if(isMouseOver() && !touch::isTouchInput())
         state = ButtonState::Hover;
 }
 
@@ -52,6 +54,9 @@ bool ctrlButton::msgLeftDown(const MouseCoords& mc)
     if(isEnabled && isMouseOver(mc))
     {
         state = ButtonState::Pressed;
+        // A finger does not move onto the button first, so there is no mouse move that shows the tooltip
+        if(touch::isFinger(mc))
+            showTooltip();
         return true;
     }
 
@@ -64,7 +69,8 @@ bool ctrlButton::msgLeftUp(const MouseCoords& mc)
     {
         if(isEnabled && isMouseOver(mc))
         {
-            state = ButtonState::Hover;
+            // A lifted finger does not hover over the button anymore
+            state = touch::isFinger(mc) ? ButtonState::Up : ButtonState::Hover;
             getParent()->msgButtonClick(getID());
             return true;
         } else
@@ -87,7 +93,8 @@ void ctrlButton::drawImpl()
         unsigned color = isEnabled ? COLOR_WHITE : 0xFFBBBBBB;
         bool isCurIlluminated = isIlluminated || (!isEnabled && isChecked);
         bool isElevated = !isChecked && state != ButtonState::Pressed;
-        bool isHighlighted = isEnabled && !isChecked && state == ButtonState::Hover;
+        // A finger does not hover: no highlight from the (invisible) cursor position after touch input
+        bool isHighlighted = isEnabled && !isChecked && state == ButtonState::Hover && !touch::isTouchInput();
         if(hasBorder)
             draw3D(getDrawRect(), tc, isElevated, isHighlighted, isCurIlluminated, color);
         else

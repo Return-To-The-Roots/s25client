@@ -115,6 +115,8 @@ public:
 
     /// Verarbeitung Spielfenstergröße verändert (vom Betriebssystem aus)
     void windowResized() override;
+    /// App moved to the background or foreground (mobile systems)
+    void msgAppLifecycle(AppLifecycleEvent event) override;
     /// Verarbeitung Spielfenstergröße verändert (vom Spiel aus)
     // Achtung: nicht dieselbe Nachricht, die die Window-Klasse empfängt
     void msgScreenResize(const Extent& newSize);
@@ -144,6 +146,11 @@ private:
 
     void drawCursor();
     void drawToolTip();
+    /// Touch: 2 fingers tapping a window close it (touch module). Return true if the window holds back the event
+    bool handleTapFingerDown(const MouseCoords& mc);
+    bool handleTapFingerUp(const MouseCoords& mc, unsigned timeNow);
+    /// Play the mouse click sound
+    void playClickSound() const;
 
     void takeScreenshot() const;
     /// wechselt einen Desktop

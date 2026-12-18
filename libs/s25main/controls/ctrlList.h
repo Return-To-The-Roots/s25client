@@ -6,6 +6,7 @@
 
 #include "Window.h"
 #include "controls/ctrlBaseTooltip.h"
+#include "touch/Scroller.h"
 #include <optional>
 #include <string>
 #include <vector>
@@ -37,8 +38,13 @@ public:
     void remove(unsigned index);
 
     unsigned getNumLines() const { return static_cast<unsigned>(lines.size()); }
+    /// Height of one item
+    unsigned getRowHeight() const;
     const std::optional<unsigned>& getSelection() const { return selection_; };
     void setSelection(const std::optional<unsigned>& selection);
+    /// A tap of a finger on an item chooses it at once (like a double click with the mouse). Off by default, so lists
+    /// whose choosing has a big effect (loading a game) still need a second step.
+    void setChooseOnTap(bool choose) { chooseOnTap_ = choose; }
 
     bool msgMouseMove(const MouseCoords& mc) override;
     bool msgLeftDown(const MouseCoords& mc) override;
@@ -58,6 +64,8 @@ private:
     TextureColor tc;
     const glFont* font;
     ctrlBaseTooltip tooltip_;
+    touch::Scroller touchScroller_;
+    bool chooseOnTap_ = false;
 
     std::vector<std::string> lines;
 

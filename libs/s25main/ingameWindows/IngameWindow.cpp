@@ -18,13 +18,14 @@
 #include "ogl/SoundEffectItem.h"
 #include "ogl/glArchivItem_Bitmap.h"
 #include "ogl/glFont.h"
+#include "touch/TouchUi.h"
 #include "gameData/const_gui_ids.h"
 #include "s25util/error.h"
 #include <algorithm>
 #include <utility>
 
 namespace {
-constexpr Extent ButtonSize(16, 16);
+constexpr Extent buttonSize(16, 16);
 constexpr unsigned TitleMargin = 32;
 } // namespace
 
@@ -48,9 +49,12 @@ IngameWindow::IngameWindow(unsigned id, const DrawPoint& pos, const Extent& size
     const auto it = SETTINGS.windows.persistentSettings.find(getGUIID());
     windowSettings_ = (it == SETTINGS.windows.persistentSettings.cend() ? nullptr : &it->second);
 
+    // Windows with the skin of the touch UI have thinner borders and a larger content (WindowSkin)
+    const Extent skinSize = touch::initSkin(*this, getSize(), contentOffset, contentOffsetEnd);
+
     // For compatibility we treat the given height as the window height, not the content height
     // First we have to make sure the size is not to small
-    Window::resize(elMax(contentOffset + contentOffsetEnd, getSize()));
+    Window::resize(elMax(contentOffset + contentOffsetEnd, skinSize));
     iwHeight = getSize().y - contentOffset.y - contentOffsetEnd.y;
 
     // Save to settings that window is open
@@ -82,6 +86,16 @@ IngameWindow::IngameWindow(unsigned id, const DrawPoint& pos, const Extent& size
         moveNextToMouse();
     else
         setPos(pos); // always call setPos() to update restorePos
+
+    // Windows with an automatic placement (last-or-center, center, next to the mouse) open in the middle of the screen
+    // on touch devices: there is no meaningful "next to the mouse", and a remembered place can be off-center from a
+    // previous, different screen size. The actual centering happens in touch::applySkin, once the window has its final
+    // (skin) size.
+    if(touch::isTouchDevice() && (pos == posLastOrCenter || pos == posCenter || pos == posAtMouse))
+        touch::centerOnShow(*this);
+
+    // A new window does not start under the notch, the Dynamic Island or the home indicator
+    touch::keepInWindowArea(*this);
 }
 
 void IngameWindow::resize(const Extent& newSize)
@@ -129,10 +143,15 @@ DrawPoint IngameWindow::getRightBottomBoundary()
 
 void IngameWindow::setPos(DrawPoint newPos, bool saveRestorePos)
 {
+    // The whole screen: a window may be moved anywhere, also under the notch or the Dynamic Island.
+    // New windows are kept out of those parts by touch::KeepInWindowArea
     const Extent screenSize = VIDEODRIVER.getRenderSize();
     DrawPoint newRestorePos = newPos;
+    // A window larger than the screen starts at its left (top) edge instead of wrapping around
+    const bool tooWide = touch::isTouchDevice() && getSize().x > screenSize.x;
+    const bool tooHigh = touch::isTouchDevice() && getSize().y > screenSize.y;
     // Too far left or right?
-    if(newPos.x < 0)
+    if(tooWide || newPos.x < 0)
         newRestorePos.x = newPos.x = 0;
     else if(newPos.x + getSize().x >= screenSize.x)
     {
@@ -141,7 +160,7 @@ void IngameWindow::setPos(DrawPoint newPos, bool saveRestorePos)
     }
 
     // Too high or low?
-    if(newPos.y < 0)
+    if(tooHigh || newPos.y < 0)
         newRestorePos.y = newPos.y = 0;
     else if(newPos.y + getSize().y >= screenSize.y)
     {
@@ -161,6 +180,12 @@ void IngameWindow::setPos(DrawPoint newPos, bool saveRestorePos)
     }
 
     Window::setPos(newPos);
+}
+
+void IngameWindow::moveCursorTo(const DrawPoint& pos)
+{
+    if(!touch::moveWindowUnderFinger(*this, pos))
+        VIDEODRIVER.setMousePos(pos);
 }
 
 void IngameWindow::close()
@@ -195,11 +220,12 @@ bool IngameWindow::msgLeftDown(const MouseCoords& mc)
 {
     for(const auto btn : helpers::enumRange<IwButton>())
     {
-        if(isPointInRect(mc.pos, getButtonBounds(btn)))
+        if(isPointInRect(mc.pos, getButtonHitBounds(btn)))
         {
             buttonStates_[btn] = ButtonState::Pressed;
             if(btn == IwButton::Title)
             {
+                touch::onTitlePressed(*this);
                 startDragging(mc.pos);
                 return true;
             }
@@ -212,6 +238,9 @@ bool IngameWindow::msgLeftUp(const MouseCoords& mc)
 {
     // If we handled the msg event. Don't return yet in case touch dblclick triggered dragging
     const bool handled = stopDragging();
+#ifdef RTTR_TOUCH_UI
+    const bool titlePressed = buttonStates_[IwButton::Title] == ButtonState::Pressed;
+#endif
 
     for(const auto btn : helpers::enumRange<IwButton>())
     {
@@ -225,12 +254,13 @@ bool IngameWindow::msgLeftUp(const MouseCoords& mc)
                && (btn == IwButton::Title || btn == IwButton::PinOrMinimize)))
             continue;
 
-        if(isPointInRect(mc.pos, getButtonBounds(btn)))
+        if(isPointInRect(mc.pos, getButtonHitBounds(btn)))
         {
             switch(btn)
             {
                 case IwButton::Close: close(); return true;
                 case IwButton::Title:
+                    touch::onTitleReleased(*this);
                     if(SETTINGS.interface.enableWindowPinning && mc.dbl_click)
                     {
                         setMinimized(!isMinimized());
@@ -254,7 +284,12 @@ bool IngameWindow::msgLeftUp(const MouseCoords& mc)
     }
 
     // On touch devices dblclick closes window
-    if(VIDEODRIVER.isTouch() && mc.dbl_click && closeBehavior_ != CloseBehavior::Custom)
+#ifdef RTTR_TOUCH_UI
+    const bool canCloseOnDblClick = titlePressed && isPointInRect(mc.pos, getButtonHitBounds(IwButton::Title));
+#else
+    const bool canCloseOnDblClick = true;
+#endif
+    if(VIDEODRIVER.isTouch() && mc.dbl_click && closeBehavior_ != CloseBehavior::Custom && canCloseOnDblClick)
     {
         close();
         return true;
@@ -275,6 +310,9 @@ bool IngameWindow::msgMiddleUp(const MouseCoords&)
 
 bool IngameWindow::msgMouseMove(const MouseCoords& mc)
 {
+    // A second finger turns moving the window into a pinch, whose center must not drag the window
+    if(isMoving && touch::isFinger(mc) && mc.num_tfingers >= 2)
+        stopDragging();
     if(isMoving)
     {
         // Calculate new window boundary rectangle without snapping
@@ -296,17 +334,20 @@ bool IngameWindow::msgMouseMove(const MouseCoords& mc)
             VIDEODRIVER.setMousePos(newPosBounded - wndRect.getOrigin() + mc.pos);
 
         // Set new position and re-calculate snap offset (window position may have been out of bounds)
+        const DrawPoint oldPos = getPos();
         setPos(newPos + snapOffset_);
         snapOffset_ = getPos() - newPosBounded;
 
         lastMousePos = mc.pos;
+        if(getPos() != oldPos)
+            VIDEODRIVER.requestHighFramerate();
         return true;
     } else
     {
         // Check the buttons
         for(const auto btn : helpers::enumRange<IwButton>())
         {
-            if(isPointInRect(mc.pos, getButtonBounds(btn)))
+            if(isPointInRect(mc.pos, getButtonHitBounds(btn)))
             {
                 if(!mc.ldown)
                     buttonStates_[btn] = ButtonState::Hover;
@@ -323,6 +364,13 @@ void IngameWindow::drawImpl()
         setActive(true);
     if(!isMinimized_)
         drawBackground();
+    // A full screen window has no frame
+    if(touch::isFullScreenWindow(*this))
+    {
+        Window::drawImpl();
+        drawContent();
+        return;
+    }
     // Black border
     // TODO: It would be better if this was included in the windows size. But the controls are added with absolute
     // positions so adding the border to the size would move the border imgs inward into the content.
@@ -346,6 +394,29 @@ void IngameWindow::drawImpl()
     drawRectangle(Rect(fullWndRect.left, fullWndRect.bottom - borderSize.y, fullWndRect.getSize().x, borderSize.y),
                   COLOR_BLACK);
 
+    drawFrame();
+
+    // Client area
+    if(!isMinimized_)
+    {
+        Window::drawImpl();
+        drawContent();
+    }
+
+    // The 2 rects on the bottom left and right
+    glArchivItem_Bitmap* bottomBorderSideImg = LOADER.getImageN("resource", 45);
+    bottomBorderSideImg->drawFull(getPos() + DrawPoint(0, getSize().y - bottomBorderSideImg->getHeight()));
+    bottomBorderSideImg->drawFull(getPos() + getSize() - bottomBorderSideImg->getSize());
+}
+
+void IngameWindow::drawFrame()
+{
+    using ButtonStateResIds = helpers::EnumArray<unsigned, ButtonState>;
+    const auto buttonStateNr = [](ButtonState state) { return static_cast<unsigned>(rttr::enumCast(state)); };
+    if(touch::drawSkinFrame(*this, {isMoving, buttonStateNr(buttonStates_[IwButton::Close]),
+                                    buttonStateNr(buttonStates_[IwButton::PinOrMinimize])}))
+        return;
+
     // Upper parts
     glArchivItem_Bitmap* leftUpperImg = LOADER.getImageN("resource", 36);
     leftUpperImg->drawFull(getPos());
@@ -353,7 +424,6 @@ void IngameWindow::drawImpl()
     rightUpperImg->drawFull(getPos() + DrawPoint(getSize().x - rightUpperImg->getWidth(), 0));
 
     // The buttons
-    using ButtonStateResIds = helpers::EnumArray<unsigned, ButtonState>;
     constexpr ButtonStateResIds closeResIds = {47, 55, 51};
     constexpr ButtonStateResIds minimizeResIds = {48, 56, 52};
     constexpr ButtonStateResIds pinBaseResIds = {47, 47, 51};
@@ -446,17 +516,6 @@ void IngameWindow::drawImpl()
     remainingTileSize = bottomBarWidth % bottomBarImg->getWidth();
     if(remainingTileSize)
         bottomBarImg->drawPart(Rect(bottomImgPos, remainingTileSize, bottomBarImg->getHeight()));
-
-    // Client area
-    if(!isMinimized_)
-    {
-        Window::drawImpl();
-        drawContent();
-    }
-
-    // The 2 rects on the bottom left and right
-    bottomBorderSideImg->drawFull(getPos() + DrawPoint(0, getSize().y - bottomBorderSideImg->getHeight()));
-    bottomBorderSideImg->drawFull(getPos() + getSize() - bottomBorderSideImg->getSize());
 }
 
 void IngameWindow::drawBackground()
@@ -491,17 +550,41 @@ void IngameWindow::saveOpenStatus(bool isOpen) const
 Rect IngameWindow::getButtonBounds(IwButton btn) const
 {
     auto pos = getPos();
-    auto size = ButtonSize;
+    auto size = buttonSize;
+    auto titleMargin = TitleMargin;
+    // The skin of the touch UI has larger buttons, the title bar is the whole upper bar between them
+    if(const unsigned skinButtonSize = touch::getSkinButtonSize(*this))
+    {
+        size = Extent(skinButtonSize, skinButtonSize);
+        titleMargin = skinButtonSize;
+    }
     switch(btn)
     {
         case IwButton::Close: break;
         case IwButton::Title:
-            pos.x += TitleMargin;
-            size.x = getSize().x - TitleMargin * 2;
+            pos.x += titleMargin;
+            size.x = getSize().x - titleMargin * 2;
             break;
-        case IwButton::PinOrMinimize: pos.x += getSize().x - ButtonSize.x; break;
+        case IwButton::PinOrMinimize: pos.x += getSize().x - size.x; break;
     }
     return Rect(pos, size);
+}
+
+Rect IngameWindow::getButtonHitBounds(IwButton btn) const
+{
+    // A full screen window has no title bar and no buttons in it
+    if(touch::isFullScreenWindow(*this))
+        return Rect();
+    return touch::extendHitBounds(getButtonBounds(btn), btn == IwButton::Title);
+}
+
+bool IngameWindow::isInButtonTouchArea(const Position& pos) const
+{
+    if(!VIDEODRIVER.isTouch() || isMinimized_)
+        return false;
+    return isPointInRect(pos, getButtonHitBounds(IwButton::Close))
+           || isPointInRect(pos, getButtonHitBounds(IwButton::PinOrMinimize))
+           || isPointInRect(pos, getButtonHitBounds(IwButton::Title));
 }
 
 void IngameWindow::startDragging(const Position& pos)

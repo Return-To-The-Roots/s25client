@@ -22,13 +22,13 @@ dskMultiPlayer::dskMultiPlayer()
     RTTR_Assert(dskMenuBase::ID_FIRST_FREE <= 3);
 
     // "Internet - Lobby"
-    addTextButton(3, DrawPoint(115, 180), Extent(220, 22), TextureColor::Green2, _("Internet Lobby"), NormalFont);
+    addMenuButton(3, 180, TextureColor::Green2, _("Internet Lobby"));
     // "Netzwerk / LAN"
-    addTextButton(4, DrawPoint(115, 210), Extent(220, 22), TextureColor::Green2, _("Network/LAN"), NormalFont);
+    addMenuButton(4, 210, TextureColor::Green2, _("Network/LAN"));
     // "Direkte IP"
-    addTextButton(5, DrawPoint(115, 250), Extent(220, 22), TextureColor::Green2, _("Direct IP"), NormalFont);
+    addMenuButton(5, 250, TextureColor::Green2, _("Direct IP"));
     // "Zurück"
-    addTextButton(6, DrawPoint(115, 290), Extent(220, 22), TextureColor::Red1, _("Back"), NormalFont);
+    addMenuButton(6, 290, TextureColor::Red1, _("Back"));
 
     addImage(11, DrawPoint(20, 20), LOADER.getImageN("logo", 0));
 }

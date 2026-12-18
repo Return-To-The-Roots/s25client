@@ -13,6 +13,7 @@
 #include "controls/ctrlImage.h"
 #include "controls/ctrlMultiline.h"
 #include "controls/ctrlTable.h"
+#include "controls/ctrlText.h"
 #include "controls/ctrlTextButton.h"
 #include "desktops/Desktop.h"
 #include "files.h"
@@ -21,6 +22,9 @@
 #include "ingameWindows/iwMsgbox.h"
 #include "ingameWindows/iwSkipGFs.h"
 #include "ingameWindows/iwVictory.h"
+#ifdef RTTR_TOUCH_UI
+#    include "touch/ScrollPanel.h"
+#endif
 #include "uiHelper/uiHelpers.hpp"
 #include "worldFixtures/CreateEmptyWorld.h"
 #include "worldFixtures/WorldFixture.h"
@@ -40,6 +44,31 @@
 //-V:MOCK_EXPECT:807
 
 using SmallWorldFixture = WorldFixture<CreateEmptyWorld, 1, 10, 10>;
+
+namespace {
+/// The lines of the addons. On touch devices they are inside the content group of the scroll panel.
+std::vector<const ctrlGroup*> getAddonGroups(const Window& wnd)
+{
+    std::vector<const ctrlGroup*> result;
+#ifdef RTTR_TOUCH_UI
+    // Touch builds put all rows into the scroll panel, which is no ctrlGroup
+    for(const auto* panel : wnd.getCtrls<touch::ScrollPanel>())
+    {
+        for(const ctrlGroup* row : panel->content().getCtrls<ctrlGroup>())
+        {
+            if(!row->getCtrls<ctrlText>().empty())
+                result.push_back(row);
+        }
+    }
+#endif
+    for(const ctrlGroup* group : wnd.getCtrls<ctrlGroup>())
+    {
+        if(!group->getCtrls<ctrlText>().empty())
+            result.push_back(group);
+    }
+    return result;
+}
+} // namespace
 
 BOOST_FIXTURE_TEST_SUITE(Windows, uiHelper::Fixture)
 
@@ -73,11 +102,11 @@ BOOST_AUTO_TEST_CASE(AddonWindow)
     GlobalGameSettings ggs;
     const iwAddons wndAllChangeable(ggs, nullptr, AddonChangeAllowed::All);
     const iwAddons wndAllReadOnly(ggs, nullptr, AddonChangeAllowed::None);
-    const auto addonsChangeableGui = wndAllChangeable.getCtrls<ctrlGroup>();
-    BOOST_TEST_REQUIRE(addonsChangeableGui.size() == ggs.getNumAddons() + 1); // First element is the option group
-    const auto addonsReadonlyGui = wndAllReadOnly.getCtrls<ctrlGroup>();
-    BOOST_TEST_REQUIRE(addonsReadonlyGui.size() == ggs.getNumAddons() + 1);
-    for(unsigned i = 1; i <= ggs.getNumAddons(); ++i)
+    const auto addonsChangeableGui = getAddonGroups(wndAllChangeable);
+    BOOST_TEST_REQUIRE(addonsChangeableGui.size() == ggs.getNumAddons());
+    const auto addonsReadonlyGui = getAddonGroups(wndAllReadOnly);
+    BOOST_TEST_REQUIRE(addonsReadonlyGui.size() == ggs.getNumAddons());
+    for(unsigned i = 0; i < ggs.getNumAddons(); ++i)
     {
         const ctrlGroup* changeableGroup = addonsChangeableGui[i];
         const ctrlGroup* readonlyGroup = addonsReadonlyGui[i];

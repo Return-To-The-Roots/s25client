@@ -7,9 +7,19 @@
 #include "IngameMinimap.h"
 #include "Loader.h"
 #include "driver/MouseCoords.h"
+#include "touch/TouchUi.h"
 #include "world/GameWorldView.h"
 #include "world/MapGeometry.h"
 class Window;
+
+namespace {
+bool movedPastThreshold(const Position& start, const Position& current)
+{
+    const Position moved = current - start;
+    constexpr int threshold = static_cast<int>(TOUCH_SCROLL_THRESHOLD);
+    return moved.x * moved.x + moved.y * moved.y >= threshold * threshold;
+}
+} // namespace
 
 ctrlIngameMinimap::ctrlIngameMinimap(Window* parent, const unsigned id, const DrawPoint& pos, const Extent& size,
                                      const Extent& padding, IngameMinimap& minimap, GameWorldView& gwv)
@@ -67,24 +77,95 @@ void ctrlIngameMinimap::drawImpl()
     image->drawPart(Rect(getMapDrawArea().getOrigin() + pos, drawSize), srcOffset);
 }
 
+void ctrlIngameMinimap::setActive(const bool activate)
+{
+    ctrlMinimap::setActive(activate);
+    if(!activate)
+    {
+        fingerDownPos_.reset();
+        isDragging_ = false;
+    }
+}
+
+void ctrlIngameMinimap::moveTo(const Position& pos)
+{
+    const DrawPoint mapCoord =
+      (pos - DrawPoint(getMapDrawArea().getOrigin())) * DrawPoint(minimap.getMapSize()) / DrawPoint(getCurMapSize());
+
+    gwv.moveToMapPt(MapPoint(mapCoord));
+}
+
 bool ctrlIngameMinimap::msgLeftDown(const MouseCoords& mc)
 {
-    return msgMouseMove(mc);
+    if(!isPointInRect(mc.pos, getMapDrawArea()))
+        return false;
+    if(touch::isFinger(mc))
+    {
+        // A finger on the map may become a two-finger window tap: wait for a drag or single-finger tap release
+        fingerDownPos_ = mc.pos;
+        isDragging_ = false;
+        return true;
+    }
+    moveTo(mc.pos);
+    return true;
+}
+
+bool ctrlIngameMinimap::msgLeftUp(const MouseCoords& mc)
+{
+    const auto downPos = fingerDownPos_;
+    fingerDownPos_.reset();
+    if(isDragging_)
+    {
+        isDragging_ = false;
+        return true;
+    }
+    if(downPos && mc.num_tfingers <= 1 && isPointInRect(mc.pos, getMapDrawArea()))
+    {
+        moveTo(mc.pos);
+        return true;
+    }
+    return false;
 }
 
 bool ctrlIngameMinimap::msgMouseMove(const MouseCoords& mc)
 {
-    if(mc.ldown)
+    if(isDragging_)
+    {
+        if(!mc.ldown || mc.num_tfingers > 1)
+        {
+            isDragging_ = false;
+            return false;
+        }
+        if(isPointInRect(mc.pos, getMapDrawArea()))
+        {
+            moveTo(mc.pos);
+            return true;
+        }
+        return false;
+    }
+    if(fingerDownPos_)
+    {
+        if(!mc.ldown || mc.num_tfingers > 1)
+        {
+            fingerDownPos_.reset();
+            return false;
+        }
+        if(movedPastThreshold(*fingerDownPos_, mc.pos))
+        {
+            fingerDownPos_.reset();
+            isDragging_ = true;
+            if(isPointInRect(mc.pos, getMapDrawArea()))
+                moveTo(mc.pos);
+            return true;
+        }
+        return true;
+    }
+    if(mc.ldown && !touch::isFinger(mc))
     {
         // Mauszeiger auf der Karte?
         if(isPointInRect(mc.pos, getMapDrawArea()))
         {
-            // Koordinate feststellen
-            DrawPoint mapCoord = (mc.pos - DrawPoint(getMapDrawArea().getOrigin())) * DrawPoint(minimap.getMapSize())
-                                 / DrawPoint(getCurMapSize());
-
-            gwv.moveToMapPt(MapPoint(mapCoord));
-
+            moveTo(mc.pos);
             return true;
         }
     }

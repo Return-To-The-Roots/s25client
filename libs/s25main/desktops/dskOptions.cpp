@@ -6,6 +6,7 @@
 #include "GlobalGameSettings.h"
 #include "Loader.h"
 #include "MusicPlayer.h"
+#include "PlatformFeatures.h"
 #include "Settings.h"
 #include "WindowManager.h"
 #include "controls/ctrlComboBox.h"
@@ -29,6 +30,8 @@
 #include "ingameWindows/iwTextfile.h"
 #include "languages.h"
 #include "ogl/FontStyle.h"
+#include "ogl/glArchivItem_Bitmap.h"
+#include "touch/TouchUi.h"
 #include "gameData/PortraitConsts.h"
 #include "s25util/StringConversion.h"
 #include "s25util/colors.h"
@@ -101,6 +104,7 @@ enum
     ID_btCommonPortrait,
     ID_cbCommonPortrait,
     ID_grpBirdSounds,
+    ID_pnlOptions,
     ID_txtsStart, // First ID for texts used by options (ID of option is used as offset on top)
 };
 // Use these as IDs in dedicated groups
@@ -110,11 +114,8 @@ constexpr auto ID_btOff = 0;
 constexpr auto ID_btSubmitDebugOn = 1;
 constexpr auto ID_btSubmitDebugAsk = 2;
 
-constexpr auto rowHeight = 30;
 constexpr auto sectionSpacing = 20;
 constexpr auto sectionSpacingCommon = 10;
-constexpr auto optionRowsStartPosition = DrawPoint(80, 75);
-constexpr auto tabButtonsStartPosition = optionRowsStartPosition + Offset(0, static_cast<int>(rowHeight * 15.5));
 
 constexpr Offset ctrlOffset(200, -5);                       // Offset of control to its description text
 constexpr Offset ctrlOffset2 = ctrlOffset + Offset(200, 0); // Offset of 2nd control to its description text
@@ -141,18 +142,18 @@ VideoMode getAspectRatio(const VideoMode vm)
         return ratio;
 }
 
-enum class ButtonSize
+enum class buttonSize
 {
     Normal,
     Half /// Both buttons take up the same space as a single button
 };
 
 ctrlOptionGroup& addOnOffOption(ctrlGroup& parentGroup, DrawPoint pos, unsigned id, const std::string& title,
-                                bool value, ButtonSize btSize = ButtonSize::Normal)
+                                bool value, buttonSize btSize = buttonSize::Normal)
 {
     constexpr auto spacing = 10;
     auto size = ctrlSize;
-    if(btSize == ButtonSize::Half)
+    if(btSize == buttonSize::Half)
         size.x = (ctrlSize.x - spacing) / 2;
 
     parentGroup.addText(ID_txtsStart + id, pos, title, COLOR_YELLOW, FontStyle{}, NormalFont);
@@ -165,11 +166,23 @@ ctrlOptionGroup& addOnOffOption(ctrlGroup& parentGroup, DrawPoint pos, unsigned 
     return *option;
 }
 
+/// Hides the controls of the group, e.g. rows that have no use on the platform
+void hideCtrls(ctrlGroup& parentGroup, std::initializer_list<unsigned> ids)
+{
+    for(const unsigned id : ids)
+        parentGroup.getCtrl<Window>(id)->setVisible(false);
+}
+
 } // namespace
 
 dskOptions::dskOptions() : Desktop(LOADER.getImageN("setup013", 0))
 {
     addText(ID_txtOptions, DrawPoint(400, 10), _("Options"), COLOR_YELLOW, FontStyle::CENTER, LargeFont);
+
+    int rowHeight = 30;
+    DrawPoint optionRowsStartPosition(80, 75);
+    DrawPoint tabButtonsStartPosition = optionRowsStartPosition + Offset(0, static_cast<int>(rowHeight * 15.5));
+    touch::adaptOptionsMetrics(rowHeight, optionRowsStartPosition, tabButtonsStartPosition);
 
     ctrlOptionGroup* mainGroup = addOptionGroup(ID_grpOptions, GroupSelectType::Check);
 
@@ -187,9 +200,15 @@ dskOptions::dskOptions() : Desktop(LOADER.getImageN("setup013", 0))
     addTextButton(ID_btAddons, DrawPoint(curPos.x + 440, curPos.y), Extent(200, 22), TextureColor::Green2, _("Addons"),
                   NormalFont);
 
-    ctrlGroup* groupCommon = addGroup(ID_grpCommon);
-    ctrlGroup* groupGraphics = addGroup(ID_grpGraphics);
-    ctrlGroup* groupSound = addGroup(ID_grpSound);
+    // Touch devices: the pages scroll between the heading and the buttons
+    Window& pages = optionsPage_.createBody(*this, ID_pnlOptions);
+    optionsPage_.setHeader(getCtrl<Window>(ID_txtOptions));
+    optionsPage_.setFooter({{mainGroup->getCtrl<Window>(ID_btCommon), mainGroup->getCtrl<Window>(ID_btGraphics),
+                             mainGroup->getCtrl<Window>(ID_btSound)},
+                            {getCtrl<Window>(ID_btBack), getCtrl<Window>(ID_btAddons)}});
+    ctrlGroup* groupCommon = pages.addGroup(ID_grpCommon);
+    ctrlGroup* groupGraphics = pages.addGroup(ID_grpGraphics);
+    ctrlGroup* groupSound = pages.addGroup(ID_grpSound);
     ctrlComboBox* combo;
 
     // Common
@@ -203,9 +222,18 @@ dskOptions::dskOptions() : Desktop(LOADER.getImageN("setup013", 0))
     name->setText(SETTINGS.lobby.name);
 
     const auto& currentPortrait = Portraits[SETTINGS.lobby.portraitIndex];
-    groupCommon->addImageButton(ID_btCommonPortrait, DrawPoint(500, curPos.y + ctrlOffset.y), Extent(40, rowHeight * 2),
-                                TextureColor::Grey,
-                                LOADER.getImageN(currentPortrait.resourceId, currentPortrait.resourceIndex));
+    // Touch devices show the portrait in the line of its selection
+    const int portraitY = curPos.y + ctrlOffset.y + (touch::isTouchDevice() ? rowHeight : 0);
+    ITexture* const portraitImage = LOADER.getImageN(currentPortrait.resourceId, currentPortrait.resourceIndex);
+    if(touch::isTouchDevice())
+    {
+        // The portrait is drawn at its own size, as sharp as the other menu images. The page lays it out
+        // (touch::OptionsPage).
+        touch::addPortraitButton(*groupCommon, ID_btCommonPortrait, DrawPoint(500, portraitY),
+                                 Extent(40, rowHeight * 2), TextureColor::Grey, portraitImage);
+    } else
+        groupCommon->addImageButton(ID_btCommonPortrait, DrawPoint(500, portraitY), Extent(40, rowHeight * 2),
+                                    TextureColor::Grey, portraitImage);
     curPos.y += rowHeight;
 
     groupCommon->addText(ID_txtCommonPortrait, curPos, _("Portrait:"), COLOR_YELLOW, FontStyle{}, NormalFont);
@@ -242,6 +270,9 @@ dskOptions::dskOptions() : Desktop(LOADER.getImageN("setup013", 0))
     groupCommon->addTextButton(ID_btKeyboardLayout, curPos + ctrlOffset, ctrlSizeLarge, TextureColor::Grey,
                                _("Keyboard layout"), NormalFont);
     curPos.y += rowHeight;
+    // The keyboard shortcuts need a hardware keyboard, which is rare on the platform
+    if(!platform::hasKeyboardShortcutHelp)
+        hideCtrls(*groupCommon, {ID_btKeyboardLayout});
 
     curPos.y += sectionSpacingCommon;
     groupCommon->addText(ID_txtPort, curPos, _("Local Port:"), COLOR_YELLOW, FontStyle{}, NormalFont);
@@ -303,6 +334,11 @@ dskOptions::dskOptions() : Desktop(LOADER.getImageN("setup013", 0))
 
     auto& grpSmartCursor =
       addOnOffOption(*groupCommon, curPos, ID_grpSmartCursor, _("Smart Cursor"), SETTINGS.global.smartCursor);
+    // Smart Cursor warps the OS pointer, which the platform does not support
+    if(!platform::canWarpMouseCursor)
+    {
+        hideCtrls(*groupCommon, {ID_txtsStart + ID_grpSmartCursor, ID_grpSmartCursor});
+    }
     grpSmartCursor.getCtrl<ctrlButton>(ID_btOn)->setTooltip(
       _("Place cursor on default button for new dialogs / action windows (default)"));
     grpSmartCursor.getCtrl<ctrlButton>(ID_btOff)->setTooltip(
@@ -332,6 +368,7 @@ dskOptions::dskOptions() : Desktop(LOADER.getImageN("setup013", 0))
 
     curPos = optionRowsStartPosition;
 
+    DrawPoint rowsStartPos = curPos;
     groupGraphics->addText(ID_txtDisplayMode, curPos, _("Mode:"), COLOR_YELLOW, FontStyle{}, NormalFont);
     ctrlComboBox* cbDisplayMode = groupGraphics->addComboBox(ID_cbDisplayMode, curPos + ctrlOffset, ctrlSizeLarge,
                                                              TextureColor::Grey, NormalFont, 100);
@@ -355,15 +392,30 @@ dskOptions::dskOptions() : Desktop(LOADER.getImageN("setup013", 0))
     curPos.y += rowHeight;
 
     curPos.y += sectionSpacing;
+    // There is nothing to choose: The window fills the screen
+    if(!platform::hasDisplayModes)
+    {
+        hideCtrls(*groupGraphics, {ID_txtDisplayMode, ID_cbDisplayMode});
+        curPos = rowsStartPos;
+    }
+
+    rowsStartPos = curPos;
     groupGraphics->addText(ID_txtFramerate, curPos, _("Limit Framerate:"), COLOR_YELLOW, FontStyle{}, NormalFont);
     groupGraphics->addComboBox(ID_cbFramerate, curPos + ctrlOffset, ctrlSizeLarge, TextureColor::Grey, NormalFont, 150);
     curPos.y += rowHeight;
 
     curPos.y += sectionSpacing;
+    // The display rate follows the content
+    if(VIDEODRIVER.hasDynamicFramerate())
+    {
+        hideCtrls(*groupGraphics, {ID_txtFramerate, ID_cbFramerate});
+        curPos = rowsStartPos;
+    }
     addOnOffOption(*groupGraphics, curPos, ID_grpVBO, _("Vertex Buffer Objects:"), SETTINGS.video.vbo);
     curPos.y += rowHeight;
 
     curPos.y += sectionSpacing;
+    rowsStartPos = curPos;
     groupGraphics->addText(ID_txtVideoDriver, curPos, _("Graphics Driver"), COLOR_YELLOW, FontStyle{}, NormalFont);
     combo = groupGraphics->addComboBox(ID_cbVideoDriver, curPos + ctrlOffset, ctrlSizeLarge, TextureColor::Grey,
                                        NormalFont, 100);
@@ -379,6 +431,12 @@ dskOptions::dskOptions() : Desktop(LOADER.getImageN("setup013", 0))
     curPos.y += rowHeight;
 
     curPos.y += sectionSpacing;
+    // Only one (static) driver
+    if(!platform::hasDisplayModes)
+    {
+        hideCtrls(*groupGraphics, {ID_txtVideoDriver, ID_cbVideoDriver});
+        curPos = rowsStartPos;
+    }
     addOnOffOption(*groupGraphics, curPos, ID_grpOptTextures, _("Optimized Textures:"), SETTINGS.video.sharedTextures);
     curPos.y += rowHeight;
 
@@ -386,10 +444,13 @@ dskOptions::dskOptions() : Desktop(LOADER.getImageN("setup013", 0))
     groupGraphics->addText(ID_txtGuiScale, curPos, _("GUI Scale:"), COLOR_YELLOW, FontStyle{}, NormalFont);
     groupGraphics->addComboBox(ID_cbGuiScale, curPos + ctrlOffset, ctrlSize, TextureColor::Grey, NormalFont, 100);
     updateGuiScale();
+    // The scale follows the pixel density of the screen
+    if(!platform::choosesGuiScale)
+        hideCtrls(*groupGraphics, {ID_txtGuiScale, ID_cbGuiScale});
 
     curPos = optionRowsStartPosition;
 
-    addOnOffOption(*groupSound, curPos, ID_grpEffects, _("Effects"), SETTINGS.sound.effectsEnabled, ButtonSize::Half);
+    addOnOffOption(*groupSound, curPos, ID_grpEffects, _("Effects"), SETTINGS.sound.effectsEnabled, buttonSize::Half);
 
     ctrlProgress* FXvolume =
       groupSound->addProgress(ID_pgEffectsVol, curPos + ctrlOffset2, ctrlSize, TextureColor::Grey, 139, 138, 100);
@@ -398,11 +459,11 @@ dskOptions::dskOptions() : Desktop(LOADER.getImageN("setup013", 0))
 
     curPos.y += sectionSpacing;
     addOnOffOption(*groupSound, curPos, ID_grpBirdSounds, _("Bird sounds"), SETTINGS.sound.birdsEnabled,
-                   ButtonSize::Half);
+                   buttonSize::Half);
     curPos.y += rowHeight;
 
     curPos.y += sectionSpacing;
-    addOnOffOption(*groupSound, curPos, ID_grpMusic, _("Music"), SETTINGS.sound.musicEnabled, ButtonSize::Half);
+    addOnOffOption(*groupSound, curPos, ID_grpMusic, _("Music"), SETTINGS.sound.musicEnabled, buttonSize::Half);
 
     ctrlProgress* Mvolume =
       groupSound->addProgress(ID_pgMusicVol, curPos + ctrlOffset2, ctrlSize, TextureColor::Grey, 139, 138, 100);
@@ -427,6 +488,8 @@ dskOptions::dskOptions() : Desktop(LOADER.getImageN("setup013", 0))
         if(audioDriver.getName() == SETTINGS.driver.audio)
             combo->setSelection(combo->getNumItems() - 1);
     }
+    if(!platform::hasDisplayModes)
+        hideCtrls(*groupSound, {ID_txtAudioDriver, ID_cbAudioDriver});
 
     // Select "General"
     mainGroup = getCtrl<ctrlOptionGroup>(ID_grpOptions);
@@ -496,6 +559,7 @@ dskOptions::dskOptions() : Desktop(LOADER.getImageN("setup013", 0))
 
     // Load game settings
     ggs.loadSettings();
+    optionsPage_.layout();
 }
 
 dskOptions::~dskOptions()
@@ -522,7 +586,10 @@ void dskOptions::msgGroupProgressChange(const unsigned /*group_id*/, const unsig
 
 void dskOptions::msgGroupComboSelectItem(const unsigned group_id, const unsigned ctrl_id, const unsigned selection)
 {
-    auto* group = getCtrl<ctrlGroup>(group_id);
+    // The pages may live inside a scroll panel on touch devices, so they are not direct children of the desktop
+    auto* group = getPage(group_id);
+    if(!group)
+        return;
     auto* combo = group->getCtrl<ctrlComboBox>(ctrl_id);
 
     switch(ctrl_id)
@@ -551,19 +618,13 @@ void dskOptions::msgGroupComboSelectItem(const unsigned group_id, const unsigned
             // Disable IPv6 visually
             if(SETTINGS.proxy.type == ProxyType::Socks4 && SETTINGS.server.ipv6)
             {
-                getCtrl<ctrlGroup>(ID_grpCommon)->getCtrl<ctrlOptionGroup>(ID_grpIpv6)->setSelection(0);
-                getCtrl<ctrlGroup>(ID_grpCommon)
-                  ->getCtrl<ctrlOptionGroup>(ID_grpIpv6)
-                  ->getCtrl<ctrlButton>(1)
-                  ->setEnabled(false);
+                getPage(ID_grpCommon)->getCtrl<ctrlOptionGroup>(ID_grpIpv6)->setSelection(0);
+                getPage(ID_grpCommon)->getCtrl<ctrlOptionGroup>(ID_grpIpv6)->getCtrl<ctrlButton>(1)->setEnabled(false);
                 SETTINGS.server.ipv6 = false;
             }
 
             if(SETTINGS.proxy.type != ProxyType::Socks4)
-                getCtrl<ctrlGroup>(ID_grpCommon)
-                  ->getCtrl<ctrlOptionGroup>(ID_grpIpv6)
-                  ->getCtrl<ctrlButton>(1)
-                  ->setEnabled(true);
+                getPage(ID_grpCommon)->getCtrl<ctrlOptionGroup>(ID_grpIpv6)->getCtrl<ctrlButton>(1)->setEnabled(true);
             break;
         case ID_cbMapScrollMode: SETTINGS.interface.mapScrollMode = static_cast<MapScrollMode>(selection); break;
         case ID_cbResolution: SETTINGS.video.fullscreenSize = videoModes_[selection]; break;
@@ -648,7 +709,8 @@ void dskOptions::msgOptionGroupChange(const unsigned ctrl_id, const unsigned sel
     {
         const auto visGrp = selection + ID_grpCommon - ID_btCommon;
         for(const unsigned id : {ID_grpCommon, ID_grpGraphics, ID_grpSound})
-            getCtrl<ctrlGroup>(id)->setVisible(id == visGrp);
+            getPage(id)->setVisible(id == visGrp);
+        optionsPage_.showPage();
     }
 }
 
@@ -673,7 +735,7 @@ void dskOptions::msgButtonClick(const unsigned ctrl_id)
     {
         case ID_btBack:
         {
-            auto* groupCommon = getCtrl<ctrlGroup>(ID_grpCommon);
+            auto* groupCommon = getPage(ID_grpCommon);
 
             // Save the name
             SETTINGS.lobby.name = groupCommon->getCtrl<ctrlEdit>(ID_edtName)->getText();
@@ -767,9 +829,27 @@ void dskOptions::loadVideoModes()
 
 void dskOptions::msgScreenResize(const ScreenResizeEvent& sr)
 {
+    // updateGuiScale() may change the GUI scale, which resizes the desktop synchronously. Do not rescale the
+    // controls a second time while the first resize is still running; catch up with the new size afterwards.
+    if(resizing_)
+    {
+        pendingResize_ = sr;
+        return;
+    }
+
+    resizing_ = true;
     Desktop::msgScreenResize(sr);
     updateGuiScale();
     updateWindowSizeComboBox();
+    optionsPage_.layout();
+    resizing_ = false;
+
+    if(pendingResize_)
+    {
+        const ScreenResizeEvent pending = *pendingResize_;
+        pendingResize_.reset();
+        msgScreenResize(pending);
+    }
 }
 
 bool dskOptions::msgWheelUp(const MouseCoords& mc)
@@ -794,18 +874,19 @@ bool dskOptions::msgWheelDown(const MouseCoords& mc)
 
 void dskOptions::updateGuiScale()
 {
-    // generate GUI scale percentages in 10% increments
-    constexpr auto stepSize = 10u;
+    // generate GUI scale percentages in 10% increments (100% where only integer factors are sharp)
+    constexpr auto stepSize = platform::integerGuiScaleSteps ? 100u : 10u;
     const auto roundGuiScale = [=](unsigned percent) {
         return helpers::iround<unsigned>(static_cast<float>(percent) / stepSize) * stepSize;
     };
 
     const auto range = VIDEODRIVER.getGuiScaleRange();
     const auto recommendedPercentRounded = roundGuiScale(range.recommendedPercent);
-    auto* combo = getCtrl<ctrlGroup>(ID_grpGraphics)->getCtrl<ctrlComboBox>(ID_cbGuiScale);
+    auto* combo = getPage(ID_grpGraphics)->getCtrl<ctrlComboBox>(ID_cbGuiScale);
 
     guiScales_.clear();
     combo->deleteAllItems();
+    recommendedGuiScaleIndex_ = 0;
 
     guiScales_.push_back(0);
     combo->addItem(helpers::format(_("Auto (%u%%)"), range.recommendedPercent));
@@ -822,6 +903,10 @@ void dskOptions::updateGuiScale()
         if(percent == SETTINGS.video.guiScale)
             combo->setSelection(combo->getNumItems() - 1);
     }
+    // The recommended percentage can be above the largest offered step (e.g. on a phone), so it is not in the list.
+    // Scrolling away from "Auto" then starts at the largest step that still fits.
+    if(recommendedGuiScaleIndex_ == 0 && guiScales_.size() > 1)
+        recommendedGuiScaleIndex_ = guiScales_.size() - 1;
 
     // if GUI scale exceeds maximum, lower it to keep UI elements on screen
     if(SETTINGS.video.guiScale > guiScales_.back())
@@ -834,7 +919,7 @@ void dskOptions::updateGuiScale()
 
 void dskOptions::scrollGuiScale(bool up)
 {
-    auto* combo = getCtrl<ctrlGroup>(ID_grpGraphics)->getCtrl<ctrlComboBox>(ID_cbGuiScale);
+    auto* combo = getPage(ID_grpGraphics)->getCtrl<ctrlComboBox>(ID_cbGuiScale);
     const auto& selection = combo->getSelection();
     unsigned newSelection = 0;
     if(!selection || *selection == 0) // No selection or "Auto" item selected
@@ -850,10 +935,15 @@ void dskOptions::scrollGuiScale(bool up)
     }
 }
 
+ctrlGroup* dskOptions::getPage(const unsigned id) const
+{
+    return optionsPage_.body(const_cast<dskOptions&>(*this)).getCtrl<ctrlGroup>(id);
+}
+
 void dskOptions::updatePortraitControls()
 {
     const auto& newPortrait = Portraits[SETTINGS.lobby.portraitIndex];
-    auto* groupCommon = getCtrl<ctrlGroup>(ID_grpCommon);
+    auto* groupCommon = getPage(ID_grpCommon);
 
     auto* portraitButton = groupCommon->getCtrl<ctrlImageButton>(ID_btCommonPortrait);
     auto* newPortraitTexture = LOADER.getTextureN(newPortrait.resourceId, newPortrait.resourceIndex);
@@ -866,7 +956,7 @@ void dskOptions::updatePortraitControls()
 void dskOptions::updateWindowSizeComboBox()
 {
     auto* cbWindowSize =
-      getCtrl<ctrlGroup>(ID_grpGraphics)->getCtrl<ctrlGroup>(ID_grpWindowSize)->getCtrl<ctrlComboBox>(ID_cbWindowSize);
+      getPage(ID_grpGraphics)->getCtrl<ctrlGroup>(ID_grpWindowSize)->getCtrl<ctrlComboBox>(ID_cbWindowSize);
 
     const VideoMode currentSize =
       VIDEODRIVER.getDisplayMode() == DisplayMode::Windowed ? VIDEODRIVER.getWindowSize() : SETTINGS.video.windowedSize;
@@ -880,7 +970,9 @@ void dskOptions::updateWindowSizeComboBox()
 void dskOptions::updateResolutionGroups()
 {
     const auto currentDisplayMode = SETTINGS.video.displayMode;
-    auto& grpGraphics = *getCtrl<ctrlGroup>(ID_grpGraphics);
-    grpGraphics.getCtrl<ctrlGroup>(ID_grpResolution)->setVisible(currentDisplayMode == DisplayMode::Fullscreen);
-    grpGraphics.getCtrl<ctrlGroup>(ID_grpWindowSize)->setVisible(currentDisplayMode == DisplayMode::Windowed);
+    auto& grpGraphics = *getPage(ID_grpGraphics);
+    grpGraphics.getCtrl<ctrlGroup>(ID_grpResolution)
+      ->setVisible(platform::hasDisplayModes && currentDisplayMode == DisplayMode::Fullscreen);
+    grpGraphics.getCtrl<ctrlGroup>(ID_grpWindowSize)
+      ->setVisible(platform::hasDisplayModes && currentDisplayMode == DisplayMode::Windowed);
 }

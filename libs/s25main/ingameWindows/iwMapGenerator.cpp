@@ -9,6 +9,10 @@
 #include "helpers/containerUtils.h"
 #include "helpers/format.hpp"
 #include "lua/GameDataLoader.h"
+#include "touch/TouchUi.h"
+#ifdef RTTR_TOUCH_UI
+#    include "touch/PageMapGenerator.h"
+#endif
 #include "gameData/MaxPlayers.h"
 #include "gameData/WorldDescription.h"
 #include "gameData/const_gui_ids.h"
@@ -117,19 +121,38 @@ iwMapGenerator::iwMapGenerator(MapSettings& settings)
     addTextButton(ID_btApply, DrawPoint(130, curPos.y), buttonSize, TextureColor::Green2, _("Apply"), NormalFont);
 
     reset();
+
+    // Touch devices: preview of the map, scrolling page, window or full screen
+    touch::setupMapGenerator(*this);
 }
 
 void iwMapGenerator::msgButtonClick(const unsigned ctrl_id)
 {
+    if(touch::handleMapGeneratorButton(*this, ctrl_id))
+        return;
     switch(ctrl_id)
     {
         case ID_btBack: close(); break;
-        case ID_btApply:
-            apply();
+        case ID_btApply: apply();
+#ifdef RTTR_TOUCH_UI
+            if(onApplied_)
+                onApplied_(touch::getMapGeneratorPreviewPath(*this));
+#endif
             close();
             break;
     }
 }
+
+#ifdef RTTR_TOUCH_UI
+MapSettings iwMapGenerator::getShownSettings()
+{
+    const MapSettings backup = mapSettings;
+    apply();
+    MapSettings shown = mapSettings;
+    mapSettings = backup;
+    return shown;
+}
+#endif
 
 void iwMapGenerator::apply()
 {

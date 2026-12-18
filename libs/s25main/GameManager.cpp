@@ -5,6 +5,7 @@
 #include "GameManager.h"
 #include "GlobalVars.h"
 #include "Loader.h"
+#include "PlatformFeatures.h"
 #include "RTTR_Assert.h"
 #include "RttrConfig.h"
 #include "Settings.h"
@@ -24,6 +25,8 @@
 #include "s25util/Log.h"
 #include "s25util/error.h"
 #include <boost/pointer_cast.hpp>
+#include <chrono>
+#include <thread>
 
 GameManager::GameManager(Log& log, Settings& settings, VideoDriverWrapper& videoDriver, AudioDriverWrapper& audioDriver,
                          WindowManager& windowManager)
@@ -103,8 +106,16 @@ bool GameManager::run()
 
     // Get this before the run so we know if we are currently skipping
     const unsigned targetSkipGF = GAMECLIENT.skiptogf;
-    GAMECLIENT.run();
-    GAMESERVER.run();
+    // With a dynamic display link, execute multiple due GFs per rendered frame so game speed stays independent of FPS
+    constexpr unsigned maxCatchUpSteps = 5;
+    unsigned simSteps = 0;
+    do
+    {
+        GAMECLIENT.run();
+        GAMESERVER.run();
+        ++simSteps;
+    } while(videoDriver_.hasDynamicFramerate() && simSteps < maxCatchUpSteps && !targetSkipGF
+            && GAMECLIENT.hasPendingGameFrame());
 
     if(targetSkipGF)
     {
@@ -143,6 +154,10 @@ bool GameManager::run()
                 log_.write(_("jump to gf %1% complete\n")) % targetSkipGF;
             }
         }
+    } else if(videoDriver_.isRenderingSuspended())
+    {
+        // Not allowed to draw (e.g. app in the background): Keep the game and network running without using all CPU
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
     } else
     {
         videoDriver_.clearScreen();
@@ -160,6 +175,14 @@ bool GameManager::run()
 
 bool GameManager::showSplashscreen()
 {
+    if(!platform::showsSplashScreen)
+    {
+        if(!dskSplash::loadGameFiles())
+            return false;
+        windowManager_.switchTo(std::make_unique<dskMainMenu>());
+        return true;
+    }
+
     libsiedler2::Archiv arSplash;
     if(!LOADER.load(arSplash, RTTRCONFIG.expandPath(s25::files::splash)))
         return false;

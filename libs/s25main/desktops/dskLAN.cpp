@@ -7,6 +7,7 @@
 #include "RTTR_Version.h"
 #include "Settings.h"
 #include "WindowManager.h"
+#include "controls/ctrlScrollBar.h"
 #include "controls/ctrlTable.h"
 #include "desktops/dskMultiPlayer.h"
 #include "helpers/toString.h"
@@ -16,6 +17,7 @@
 #include "gameData/LanDiscoveryCfg.h"
 #include "s25util/Serializer.h"
 #include <boost/lexical_cast.hpp>
+#include <algorithm>
 
 namespace {
 enum
@@ -115,6 +117,9 @@ void dskLAN::updateServerList()
     readOpenGames();
 
     auto* servertable = getCtrl<ctrlTable>(ID_tblServer);
+    auto* scrollbar = servertable->getCtrl<ctrlScrollBar>(0);
+    const unsigned short oldScrollPos = scrollbar->getScrollPos();
+    const float oldScrollFraction = scrollbar->getScrollFraction();
 
     const unsigned selection = servertable->getSelection().value_or(0u);
     int sortColumn = servertable->getSortColumn();
@@ -136,6 +141,11 @@ void dskLAN::updateServerList()
     if(sortColumn >= 0)
         servertable->sortRows(sortColumn, direction);
     servertable->setSelection(selection);
+    const unsigned pageSize = scrollbar->getPageSize();
+    const unsigned maxScrollPos = servertable->getNumRows() > pageSize ? servertable->getNumRows() - pageSize : 0u;
+    const auto newScrollPos = static_cast<unsigned short>(std::min<unsigned>(oldScrollPos, maxScrollPos));
+    scrollbar->setScrollPos(newScrollPos);
+    scrollbar->setScrollFraction(newScrollPos < maxScrollPos ? oldScrollFraction : 0.f);
 }
 
 bool dskLAN::connectToSelectedGame()

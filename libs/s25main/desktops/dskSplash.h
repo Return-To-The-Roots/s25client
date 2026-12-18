@@ -15,6 +15,8 @@ public:
     dskSplash(std::unique_ptr<glArchivItem_Bitmap> splashImg);
     ~dskSplash() override;
 
+    /// Load game data files and return true on success
+    static bool loadGameFiles();
     void setActive(bool activate) override;
 
 private:

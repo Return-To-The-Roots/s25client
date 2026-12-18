@@ -10,6 +10,7 @@
 #include "ogl/FontStyle.h"
 #include "ogl/glArchivItem_Bitmap.h"
 #include "ogl/glFont.h"
+#include "touch/TouchUi.h"
 #include <utility>
 
 ctrlCheck::ctrlCheck(Window* parent, unsigned id, const DrawPoint& pos, const Extent& size, TextureColor tc,
@@ -19,6 +20,9 @@ ctrlCheck::ctrlCheck(Window* parent, unsigned id, const DrawPoint& pos, const Ex
 
 bool ctrlCheck::msgLeftDown(const MouseCoords& mc)
 {
+    // A finger does not move onto the checkbox first, so there is no mouse move that shows the tooltip
+    if(touch::isFinger(mc) && isPointInRect(mc.pos, getDrawRect()))
+        showTooltip();
     if(!readonly && isPointInRect(mc.pos, getDrawRect()))
     {
         check = !check;

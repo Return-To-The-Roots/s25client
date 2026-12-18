@@ -273,11 +273,14 @@ void GameClient::startGame(const unsigned random_init)
 {
     RTTR_Assert(state == ClientState::Config || (state == ClientState::Stopped && replayMode));
 
-    // Mond malen
-    Position moonPos = VIDEODRIVER.getMousePos();
-    moonPos.y -= 40;
-    LOADER.getImageN("resource", 33)->drawFull(moonPos);
-    VIDEODRIVER.swapBuffers();
+    // Mond malen (not while the app is in the background, where drawing is not allowed)
+    if(!VIDEODRIVER.isRenderingSuspended())
+    {
+        Position moonPos = VIDEODRIVER.getMousePos();
+        moonPos.y -= 40;
+        LOADER.getImageN("resource", 33)->drawFull(moonPos);
+        VIDEODRIVER.swapBuffers();
+    }
 
     // Start in pause mode
     framesinfo.isPaused = true;
@@ -1384,6 +1387,17 @@ void GameClient::executeGameFrame()
     RTTR_Assert(framesinfo.frameTime < framesinfo.gf_length);
 }
 
+bool GameClient::hasPendingGameFrame()
+{
+    if(state != ClientState::Game || framesinfo.isPaused || framesinfo.forcePauseLen.count() != 0)
+        return false;
+    if(skiptogf > getGFNumber())
+        return false;
+    if((FramesInfo::UsedClock::now() - framesinfo.lastTime) < framesinfo.gf_length)
+        return false;
+    return replayMode || getGFNumber() < nwfInfo->getNextNWF() || nwfInfo->isReady();
+}
+
 void GameClient::handleAutosave()
 {
     // If inactive or during replay -> no autosave
@@ -1392,15 +1406,23 @@ void GameClient::handleAutosave()
 
     // Alle .... GF
     if(getGFNumber() % SETTINGS.interface.autosaveInterval == 0)
-    {
-        std::string filename;
-        if(mapinfo.title.empty())
-            filename = std::string(_("Auto-Save")) + ".sav";
-        else
-            filename = mapinfo.title + " (" + _("Auto-Save") + ").sav";
+        saveAutosave();
+}
 
-        saveToFile(RTTRCONFIG.expandPath(s25::folders::save) / filename);
-    }
+std::optional<boost::filesystem::path> GameClient::saveAutosave()
+{
+    if(state != ClientState::Game)
+        return std::nullopt;
+    std::string filename;
+    if(mapinfo.title.empty())
+        filename = std::string(_("Auto-Save")) + ".sav";
+    else
+        filename = mapinfo.title + " (" + _("Auto-Save") + ").sav";
+
+    auto filepath = RTTRCONFIG.expandPath(s25::folders::save) / filename;
+    if(!saveToFile(filepath))
+        return std::nullopt;
+    return filepath;
 }
 
 /// Führt notwendige Dinge für nächsten GF aus
@@ -1676,11 +1698,14 @@ bool GameClient::saveToFile(const boost::filesystem::path& filepath)
 {
     mainPlayer.sendMsg(GameMessage_Chat(getPlayerId(), ChatDestination::System, _("Saving game...")));
 
-    // Mond malen
-    Position moonPos = VIDEODRIVER.getMousePos();
-    moonPos.y -= 40;
-    LOADER.getImageN("resource", 33)->drawFull(moonPos);
-    VIDEODRIVER.swapBuffers();
+    // Mond malen (not while the app is in the background, where drawing is not allowed)
+    if(!VIDEODRIVER.isRenderingSuspended())
+    {
+        Position moonPos = VIDEODRIVER.getMousePos();
+        moonPos.y -= 40;
+        LOADER.getImageN("resource", 33)->drawFull(moonPos);
+        VIDEODRIVER.swapBuffers();
+    }
 
     Savegame save;
 

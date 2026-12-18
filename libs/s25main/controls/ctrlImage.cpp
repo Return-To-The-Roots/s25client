@@ -5,6 +5,7 @@
 #include "ctrlImage.h"
 #include "CollisionDetection.h"
 #include "driver/MouseCoords.h"
+#include "touch/TouchUi.h"
 
 ctrlImage::ctrlImage(Window* parent, unsigned id, const DrawPoint& pos, ITexture* image, const std::string& tooltip)
     : Window(parent, id, pos), ctrlBaseTooltip(tooltip), ctrlBaseImage(image)
@@ -27,6 +28,14 @@ bool ctrlImage::msgMouseMove(const MouseCoords& mc)
             hideTooltip();
     }
 
+    return false;
+}
+
+bool ctrlImage::msgLeftDown(const MouseCoords& mc)
+{
+    // A finger does not move onto the image first, so there is no mouse move that shows the tooltip
+    if(touch::isFinger(mc) && getImage() && isMouseOver(mc.pos))
+        showTooltip();
     return false;
 }
 

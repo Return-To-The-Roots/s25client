@@ -22,6 +22,7 @@
 #include "network/GameClient.h"
 #include "ogl/FontStyle.h"
 #include "ogl/glFont.h"
+#include "touch/TouchUi.h"
 #include "world/GameWorldBase.h"
 #include "world/GameWorldView.h"
 #include "world/GameWorldViewer.h"
@@ -47,7 +48,8 @@ enum TabID
 iwAction::iwAction(GameInterface& gi, GameWorldView& gwv, const Tabs& tabs, MapPoint selectedPt,
                    const DrawPoint& mousePos, Params params, bool military_buildings)
     : IngameWindow(CGI_ACTION, mousePos, Extent(200, 254), _("Activity window"), LOADER.getImageN("io", 1)), gi(gi),
-      gwv(gwv), selectedPt(selectedPt), mousePosAtOpen_(mousePos), activeHoveredIcon_(nullptr)
+      gwv(gwv), selectedPt(selectedPt), mousePosAtOpen_(mousePos), zoom_(touch::getSkinZoom(*this)),
+      activeHoveredIcon_(nullptr)
 {
     /*
         TAB_FLAG    1 = Land road
@@ -79,14 +81,16 @@ iwAction::iwAction(GameInterface& gi, GameWorldView& gwv, const Tabs& tabs, MapP
     const GamePlayer& player = gwv.getViewer().getPlayer();
 
     /// Haupttab
-    ctrlTab* main_tab = addTabCtrl(0, DrawPoint(10, 20), 180);
+    ctrlTab* main_tab = addTabCtrl(0, zoomWindowPos(DrawPoint(10, 20)), zoom(180));
+    setTabMetrics(*main_tab);
 
     // Bau-main_tab
     if(tabs.build)
     {
         ctrlGroup* group = main_tab->addTab(LOADER.getImageN("io", 18), _("-> Build house"), TAB_BUILD);
 
-        ctrlTab* build_tab = group->addTabCtrl(1, DrawPoint(0, 45), 180);
+        ctrlTab* build_tab = group->addTabCtrl(1, zoomPos(DrawPoint(0, 45)), zoom(180));
+        setTabMetrics(*build_tab);
 
         // Building tabs
         if(tabs.build_tabs == BuildTab::Mine) // mines
@@ -193,8 +197,9 @@ iwAction::iwAction(GameInterface& gi, GameWorldView& gwv, const Tabs& tabs, MapP
                 }
 
                 DrawPoint iconPos((k % 5) * 36, (k / 5) * 36 + 45);
-                ctrlBuildingIcon* icon = build_tab->getGroup(static_cast<int>(bt))
-                                           ->addBuildingIcon(k, iconPos, bld, player.nation, 36, tooltip.str());
+                ctrlBuildingIcon* icon =
+                  build_tab->getGroup(static_cast<int>(bt))
+                    ->addBuildingIcon(k, zoomPos(iconPos), bld, player.nation, zoom(36), tooltip.str());
 
                 if(radius > 0)
                 {
@@ -230,42 +235,42 @@ iwAction::iwAction(GameInterface& gi, GameWorldView& gwv, const Tabs& tabs, MapP
         {
             case FlagType::Normal:
             {
-                group->addImageButton(1, DrawPoint(0, 45), Extent(45, 36), TextureColor::Grey,
-                                      LOADER.getImageN("io", 65), _("Build road"));
-                group->addImageButton(3, DrawPoint(45, 45), Extent(45, 36), TextureColor::Grey,
-                                      LOADER.getImageN("io", 118), _("Pull down flag"));
-                group->addImageButton(4, DrawPoint(90, 45), Extent(45, 36), TextureColor::Grey,
-                                      LOADER.getImageN("io", 20), _("Call in geologist"));
-                group->addImageButton(5, DrawPoint(135, 45), Extent(45, 36), TextureColor::Grey,
-                                      LOADER.getImageN("io", 96), _("Send out scout"));
+                addZoomedImageButton(*group, 1, DrawPoint(0, 45), Extent(45, 36), TextureColor::Grey,
+                                     LOADER.getImageN("io", 65), _("Build road"));
+                addZoomedImageButton(*group, 3, DrawPoint(45, 45), Extent(45, 36), TextureColor::Grey,
+                                     LOADER.getImageN("io", 118), _("Pull down flag"));
+                addZoomedImageButton(*group, 4, DrawPoint(90, 45), Extent(45, 36), TextureColor::Grey,
+                                     LOADER.getImageN("io", 20), _("Call in geologist"));
+                addZoomedImageButton(*group, 5, DrawPoint(135, 45), Extent(45, 36), TextureColor::Grey,
+                                     LOADER.getImageN("io", 96), _("Send out scout"));
             }
             break;
             case FlagType::WaterFlag:
             {
-                group->addImageButton(1, DrawPoint(0, 45), Extent(36, 36), TextureColor::Grey,
-                                      LOADER.getImageN("io", 65), _("Build road"));
-                group->addImageButton(2, DrawPoint(36, 45), Extent(36, 36), TextureColor::Grey,
-                                      LOADER.getImageN("io", 95), _("Build waterway"));
-                group->addImageButton(3, DrawPoint(72, 45), Extent(36, 36), TextureColor::Grey,
-                                      LOADER.getImageN("io", 118), _("Pull down flag"));
-                group->addImageButton(4, DrawPoint(108, 45), Extent(36, 36), TextureColor::Grey,
-                                      LOADER.getImageN("io", 20), _("Call in geologist"));
-                group->addImageButton(5, DrawPoint(144, 45), Extent(36, 36), TextureColor::Grey,
-                                      LOADER.getImageN("io", 96), _("Send out scout"));
+                addZoomedImageButton(*group, 1, DrawPoint(0, 45), Extent(36, 36), TextureColor::Grey,
+                                     LOADER.getImageN("io", 65), _("Build road"));
+                addZoomedImageButton(*group, 2, DrawPoint(36, 45), Extent(36, 36), TextureColor::Grey,
+                                     LOADER.getImageN("io", 95), _("Build waterway"));
+                addZoomedImageButton(*group, 3, DrawPoint(72, 45), Extent(36, 36), TextureColor::Grey,
+                                     LOADER.getImageN("io", 118), _("Pull down flag"));
+                addZoomedImageButton(*group, 4, DrawPoint(108, 45), Extent(36, 36), TextureColor::Grey,
+                                     LOADER.getImageN("io", 20), _("Call in geologist"));
+                addZoomedImageButton(*group, 5, DrawPoint(144, 45), Extent(36, 36), TextureColor::Grey,
+                                     LOADER.getImageN("io", 96), _("Send out scout"));
             }
             break;
             case FlagType::HQ:
             {
-                group->addImageButton(1, DrawPoint(0, 45), Extent(180, 36), TextureColor::Grey,
-                                      LOADER.getImageN("io", 65), _("Build road"));
+                addZoomedImageButton(*group, 1, DrawPoint(0, 45), Extent(180, 36), TextureColor::Grey,
+                                     LOADER.getImageN("io", 65), _("Build road"));
             }
             break;
             case FlagType::Storehouse:
             {
-                group->addImageButton(1, DrawPoint(0, 45), Extent(90, 36), TextureColor::Grey,
-                                      LOADER.getImageN("io", 65), _("Build road"));
-                group->addImageButton(3, DrawPoint(90, 45), Extent(90, 36), TextureColor::Grey,
-                                      LOADER.getImageN("io", 118), _("Demolish house"));
+                addZoomedImageButton(*group, 1, DrawPoint(0, 45), Extent(90, 36), TextureColor::Grey,
+                                     LOADER.getImageN("io", 65), _("Build road"));
+                addZoomedImageButton(*group, 3, DrawPoint(90, 45), Extent(90, 36), TextureColor::Grey,
+                                     LOADER.getImageN("io", 118), _("Demolish house"));
             }
             break;
         }
@@ -285,8 +290,8 @@ iwAction::iwAction(GameInterface& gi, GameWorldView& gwv, const Tabs& tabs, MapP
         unsigned btPosX = 90;
         addUpgradeRoad(group, btPosX, btSize.x);
 
-        group->addImageButton(1, DrawPoint(0, 45), btSize, TextureColor::Grey, LOADER.getImageN("io", nr),
-                              _("Erect flag"));
+        addZoomedImageButton(*group, 1, DrawPoint(0, 45), btSize, TextureColor::Grey, LOADER.getImageN("io", nr),
+                             _("Erect flag"));
     }
 
     // Cut-main_tab
@@ -300,8 +305,8 @@ iwAction::iwAction(GameInterface& gi, GameWorldView& gwv, const Tabs& tabs, MapP
         if(tabs.upgradeRoad)
             addUpgradeRoad(group, btPosX, btSize.x);
 
-        group->addImageButton(1, DrawPoint(btPosX, 45), btSize, TextureColor::Grey, LOADER.getImageN("io", 32),
-                              _("Dig up road"));
+        addZoomedImageButton(*group, 1, DrawPoint(btPosX, 45), btSize, TextureColor::Grey, LOADER.getImageN("io", 32),
+                             _("Dig up road"));
     }
 
     if(tabs.attack)
@@ -330,23 +335,24 @@ iwAction::iwAction(GameInterface& gi, GameWorldView& gwv, const Tabs& tabs, MapP
             constexpr auto buildImgId = 18;
             auto* buildImg = LOADER.getImageN("io", buildImgId);
             ctrlGroup* group = main_tab->addTab(buildImg, _("Build headquarters"), TAB_CHEAT);
-            group->addImageButton(1, DrawPoint{0, 45}, Extent{180, 36}, TextureColor::Grey, buildImg,
-                                  _("Build headquarters"));
+            addZoomedImageButton(*group, 1, DrawPoint{0, 45}, Extent{180, 36}, TextureColor::Grey, buildImg,
+                                 _("Build headquarters"));
         }
 
         ctrlGroup* group = main_tab->addTab(LOADER.getImageN("io", 36), _("Display options"), TAB_WATCH);
         const Extent btSize(45, 36);
         DrawPoint curPos(0, 45);
-        group->addImageButton(1, curPos, btSize, TextureColor::Grey, LOADER.getImageN("io", 108),
-                              _("Observation window"));
+        addZoomedImageButton(*group, 1, curPos, btSize, TextureColor::Grey, LOADER.getImageN("io", 108),
+                             _("Observation window"));
         curPos.x += btSize.x;
-        group->addImageButton(2, curPos, btSize, TextureColor::Grey, LOADER.getImageN("io", 179), _("House names"));
+        addZoomedImageButton(*group, 2, curPos, btSize, TextureColor::Grey, LOADER.getImageN("io", 179),
+                             _("House names"));
         curPos.x += btSize.x;
-        group->addImageButton(3, curPos, btSize, TextureColor::Grey, LOADER.getImageN("io", 180),
-                              _("Go to headquarters"));
+        addZoomedImageButton(*group, 3, curPos, btSize, TextureColor::Grey, LOADER.getImageN("io", 180),
+                             _("Go to headquarters"));
         curPos.x += btSize.x;
-        group->addImageButton(4, curPos, btSize, TextureColor::Grey, LOADER.getImageN("io", 107),
-                              _("Notify allies of this location"));
+        addZoomedImageButton(*group, 4, curPos, btSize, TextureColor::Grey, LOADER.getImageN("io", 107),
+                             _("Notify allies of this location"));
     }
 
     main_tab->setSelection(0, true);
@@ -360,7 +366,7 @@ iwAction::iwAction(GameInterface& gi, GameWorldView& gwv, const Tabs& tabs, MapP
     if(adjPos != getPos())
         setPos(adjPos);
 
-    VIDEODRIVER.setMousePos(getDrawPos() + DrawPoint(20, 75));
+    moveCursorTo(getDrawPos() + zoomWindowPos(DrawPoint(20, 75)));
 }
 
 void iwAction::addUpgradeRoad(ctrlGroup* group, unsigned& /*x*/, unsigned& width)
@@ -370,8 +376,8 @@ void iwAction::addUpgradeRoad(ctrlGroup* group, unsigned& /*x*/, unsigned& width
     if(gwv.getWorld().getGGS().isEnabled(AddonId::MANUAL_ROAD_ENLARGEMENT))
     {
         width = 90;
-        group->addImageButton(2, DrawPoint(90, 45), Extent(width, 36), TextureColor::Grey, LOADER.getImageN("io", 44),
-                              _("Upgrade to donkey road"));
+        addZoomedImageButton(*group, 2, DrawPoint(90, 45), Extent(width, 36), TextureColor::Grey,
+                             LOADER.getImageN("io", 44), _("Upgrade to donkey road"));
     }
 }
 
@@ -392,23 +398,24 @@ void iwAction::addAttackControls(ctrlGroup* group, const unsigned attackersCount
     if(attackersCount == 0)
     {
         // Angriff nicht  möglich!
-        group->addText(1, DrawPoint(90, 56), _("Attack not possible."), COLOR_YELLOW, FontStyle::CENTER, NormalFont);
+        group->addText(1, zoomPos(DrawPoint(90, 56)), _("Attack not possible."), COLOR_YELLOW, FontStyle::CENTER,
+                       NormalFont);
     } else
     {
         selected_soldiers_count = 1;
 
         // Minus und Plus - Button
-        group->addImageButton(1, DrawPoint(3, 49), Extent(26, 32), TextureColor::Grey, LOADER.getImageN("io", 139),
-                              _("Less attackers"));
-        group->addImageButton(2, DrawPoint(89, 49), Extent(26, 32), TextureColor::Grey, LOADER.getImageN("io", 138),
-                              _("More attackers"));
+        addZoomedImageButton(*group, 1, DrawPoint(3, 49), Extent(26, 32), TextureColor::Grey,
+                             LOADER.getImageN("io", 139), _("Less attackers"));
+        addZoomedImageButton(*group, 2, DrawPoint(89, 49), Extent(26, 32), TextureColor::Grey,
+                             LOADER.getImageN("io", 138), _("More attackers"));
 
         // Starke/Schwache Soldaten
         ctrlOptionGroup* ogroup = group->addOptionGroup(3, GroupSelectType::Illuminate);
-        ogroup->addImageButton(0, DrawPoint(146, 49), Extent(30, 33), TextureColor::Grey, LOADER.getImageN("io", 31),
-                               _("Weak attackers"));
-        ogroup->addImageButton(1, DrawPoint(117, 49), Extent(30, 33), TextureColor::Grey, LOADER.getImageN("io", 30),
-                               _("Strong attackers"));
+        addZoomedImageButton(*ogroup, 0, DrawPoint(146, 49), Extent(30, 33), TextureColor::Grey,
+                             LOADER.getImageN("io", 31), _("Weak attackers"));
+        addZoomedImageButton(*ogroup, 1, DrawPoint(117, 49), Extent(30, 33), TextureColor::Grey,
+                             LOADER.getImageN("io", 30), _("Strong attackers"));
         // standardmäßig starke Soldaten
         ogroup->setSelection(1);
 
@@ -417,12 +424,12 @@ void iwAction::addAttackControls(ctrlGroup* group, const unsigned attackersCount
         unsigned short buttonWidth = 112 / buttonsCount;
 
         for(unsigned i = 0; i < buttonsCount; ++i)
-            group->addImageButton(10 + i, DrawPoint(3 + i * buttonWidth, 83), Extent(buttonWidth, 32),
-                                  TextureColor::Grey, LOADER.getImageN("io", 204 + i), _("Number of attackers"));
+            addZoomedImageButton(*group, 10 + i, DrawPoint(3 + i * buttonWidth, 83), Extent(buttonWidth, 32),
+                                 TextureColor::Grey, LOADER.getImageN("io", 204 + i), _("Number of attackers"));
 
         // Angriffsbutton
-        group->addImageButton(4, DrawPoint(117, 83), Extent(59, 32), TextureColor::Red1, LOADER.getImageN("io", 25),
-                              _("Attack!"));
+        addZoomedImageButton(*group, 4, DrawPoint(117, 83), Extent(59, 32), TextureColor::Red1,
+                             LOADER.getImageN("io", 25), _("Attack!"));
     }
 }
 
@@ -530,7 +537,7 @@ void iwAction::msgTabChange(const unsigned ctrl_id, const unsigned short tabId)
                 break;
             }
 
-            setHeight(height);
+            setHeight(zoomHeight(height));
         }
         break;
     }
@@ -542,7 +549,7 @@ void iwAction::msgGroupTabChange(const unsigned /*group_id*/, const unsigned ctr
     {
         case 1: // Gebäudetabs
         {
-            setHeight(building_tab_heights[tabId]);
+            setHeight(zoomHeight(building_tab_heights[tabId]));
         }
         break;
     }
@@ -560,11 +567,11 @@ void iwAction::msgPaintAfter()
         if(tab->getCurrentTab() == TAB_ATTACK && available_soldiers_count > 0)
         {
             fmt % selected_soldiers_count % available_soldiers_count;
-            LargeFont->draw(getDrawPos() + DrawPoint(67, 79), fmt.str(), FontStyle::CENTER, COLOR_YELLOW);
+            LargeFont->draw(getDrawPos() + zoomPos(DrawPoint(67, 79)), fmt.str(), FontStyle::CENTER, COLOR_YELLOW);
         } else if(tab->getCurrentTab() == TAB_SEAATTACK && available_soldiers_count_sea > 0)
         {
             fmt % selected_soldiers_count_sea % available_soldiers_count_sea;
-            LargeFont->draw(getDrawPos() + DrawPoint(67, 79), fmt.str(), FontStyle::CENTER, COLOR_YELLOW);
+            LargeFont->draw(getDrawPos() + zoomPos(DrawPoint(67, 79)), fmt.str(), FontStyle::CENTER, COLOR_YELLOW);
         }
     }
 }
@@ -772,8 +779,11 @@ void iwAction::msgButtonClickTabWatch(const unsigned ctrl_id)
             close();
             break;
         case 2: // Häusernamen/Prozent anmachen
-            gwv.toggleShowNamesAndProductivity();
-            close();
+            if(!touch::cycleHouseLabels(gwv))
+            {
+                gwv.toggleShowNamesAndProductivity();
+                close();
+            }
             break;
         case 3: // zum HQ
             gwv.moveToMapPt(gwv.getViewer().getPlayer().getHQPos());
@@ -801,4 +811,51 @@ void iwAction::msgButtonClickTabCheat(const unsigned ctrl_id)
 void iwAction::disableMousePosResetOnClose()
 {
     mousePosAtOpen_ = DrawPoint::invalid();
+}
+
+unsigned iwAction::zoom(const unsigned length) const
+{
+    return touch::zoomLength(length, zoom_);
+}
+
+DrawPoint iwAction::zoomPos(const DrawPoint& pos) const
+{
+    return DrawPoint(static_cast<int>(zoom(pos.x)), static_cast<int>(zoom(pos.y)));
+}
+
+DrawPoint iwAction::zoomWindowPos(const DrawPoint& pos) const
+{
+    if(zoom_ == 1.f)
+        return pos;
+    // The frame is not zoomed: The content area starts at (10, 20) in the classic window
+    return DrawPoint(contentOffset) + zoomPos(pos - DrawPoint(10, 20));
+}
+
+Extent iwAction::zoomSize(const DrawPoint& pos, const Extent& size) const
+{
+    return Extent(zoomPos(pos + DrawPoint(size)) - zoomPos(pos));
+}
+
+unsigned iwAction::zoomHeight(const unsigned classicHeight) const
+{
+    if(zoom_ == 1.f)
+        return classicHeight;
+    // The frame (title bar of 20 and lower bar of 11 pixels in the classic window) is not zoomed
+    constexpr unsigned classicFrameHeight = 20 + 11;
+    return contentOffset.y + contentOffsetEnd.y + zoom(classicHeight - classicFrameHeight);
+}
+
+void iwAction::setTabMetrics(ctrlTab& tab) const
+{
+    const Extent tabSize = zoomSize(DrawPoint(0, 0), Extent(36, 45));
+    const unsigned stripTop = zoom(32);
+    // The strip covers the lower part of the tab buttons up to their end. With the zoom the symbols are centered in the
+    // visible upper part, the classic window centers them in the whole button
+    tab.setMetrics(tabSize, stripTop, tabSize.y - stripTop, zoom_ == 1.f ? 0 : stripTop);
+}
+
+void iwAction::addZoomedImageButton(Window& parent, const unsigned id, const DrawPoint& pos, const Extent& size,
+                                    const TextureColor tc, ITexture* const image, const std::string& tooltip)
+{
+    touch::addZoomedImageButton(parent, id, zoomPos(pos), zoomSize(pos, size), tc, image, tooltip, zoom_);
 }

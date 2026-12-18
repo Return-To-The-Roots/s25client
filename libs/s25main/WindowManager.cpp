@@ -5,6 +5,7 @@
 #include "WindowManager.h"
 #include "CollisionDetection.h"
 #include "Loader.h"
+#include "PlatformFeatures.h"
 #include "Point.h"
 #include "RttrConfig.h"
 #include "Settings.h"
@@ -23,6 +24,7 @@
 #include "ogl/SoundEffectItem.h"
 #include "ogl/glFont.h"
 #include "ogl/saveBitmap.h"
+#include "touch/TouchUi.h"
 #include "gameData/const_gui_ids.h"
 #include "libsiedler2/PixelBufferBGRA.h"
 #include "s25util/Log.h"
@@ -59,6 +61,9 @@ void WindowManager::setCursor(Cursor cursor)
 
 void WindowManager::drawCursor()
 {
+    if(touch::hidesCursor())
+        return;
+
     auto resId = static_cast<unsigned>(cursor_);
     switch(cursor_)
     {
@@ -82,6 +87,9 @@ void WindowManager::draw()
 
     if(!curDesktop)
         return;
+
+    // Changes with the state of the desktop (e.g. a game is paused), the wrapper ignores an unchanged value
+    VIDEODRIVER.setDeferSystemGestures(curDesktop->defersSystemGestures());
 
     curDesktop->msgPaintBefore();
     curDesktop->draw();
@@ -175,6 +183,10 @@ IngameWindow& WindowManager::doShow(std::unique_ptr<IngameWindow> window, bool m
 
     setToolTip(nullptr, "");
 
+    // A window with the skin of the touch UI that was built with the sizes of the classic window is converted
+    touch::applySkin(*window);
+    touch::onWindowShown(*window);
+
     // New modal window goes on top, non-modal window goes behind all modals
     const auto itInsert = window->isModal() ?
                             windows.end() :
@@ -228,7 +240,7 @@ IngameWindow* WindowManager::findWindowAtPos(const Position& pos) const
         if(window->isInLockedRegion(pos))
             return window.get();
     }
-    return nullptr;
+    return touch::findWindowByButtonArea(windows, pos);
 }
 
 IngameWindow* WindowManager::findNonModalWindow(unsigned id) const
@@ -264,29 +276,110 @@ Window* WindowManager::getActiveWindow() const
     return nullptr;
 }
 
-void WindowManager::msgLeftDown(MouseCoords mc)
+void WindowManager::playClickSound() const
 {
-    // play click sound
     SoundEffectItem* sound = LOADER.getSoundN("sound", 112);
     if(sound)
         sound->play(255, false);
+}
 
+void WindowManager::msgLeftDown(MouseCoords mc)
+{
+    touch::updateInput(mc);
+    if(touch::clickSoundOnDown(mc))
+        playClickSound();
+    // The tooltip of a tap disappears when the next touch begins, it must not jump to the new touch first
+    if(touch::consumeCancelledTappedTooltip())
+        setToolTip(nullptr, "");
+
+    if(touch::isFinger(mc))
+    {
+        // A finger that holds still shows the tooltip of the touched control at its position
+        lastMousePos = mc.pos;
+        if(mc.num_tfingers == 1)
+            touch::resetTooltipDelay();
+        if(handleTapFingerDown(mc))
+            return;
+    }
     Window* activeWindow = findAndActivateWindow(mc.pos);
     // Ignore mouse message, e.g. right after switching desktop, to avoid unwanted clicks
     if(!disable_mouse && activeWindow)
         relayMouseMessage(&Window::msgLeftDown, mc, activeWindow);
 }
 
+bool WindowManager::handleTapFingerDown(const MouseCoords& mc)
+{
+    const bool wasInGesture = touch::inWindowGesture();
+    Position firstPos;
+    if(touch::onTapFingerDown(mc, VIDEODRIVER.getTickCount(), firstPos))
+    {
+        // 2 fingers on the same window can be a tap that closes it. Until the end of the touch the window does not get
+        // the events of the fingers, so the first finger can not click or move it
+        IngameWindow* wnd = findWindowAtPos(firstPos);
+        if(wnd && wnd == findWindowAtPos(mc.pos))
+            touch::startWindowGesture();
+    }
+    if(!wasInGesture && touch::inWindowGesture())
+    {
+        // Release what the previous fingers have pressed, without a click
+        MouseCoords release = mc;
+        release.pos = Position(-100000, -100000);
+        release.ldown = false;
+        release.num_tfingers = 2;
+        relayMouseMessage(&Window::msgLeftUp, release, getActiveWindow());
+        if(curDesktop && getActiveWindow() != curDesktop.get())
+            relayMouseMessage(&Window::msgLeftUp, release, curDesktop.get());
+    }
+    return touch::inWindowGesture();
+}
+
+bool WindowManager::handleTapFingerUp(const MouseCoords& mc, unsigned timeNow)
+{
+    const bool inWindowGesture = touch::inWindowGesture();
+    Position firstPos, secondPos;
+    const touch::TwoFingerTapResult tap = touch::onTapFingerUp(mc, timeNow, firstPos, secondPos);
+    if(tap == touch::TwoFingerTapResult::WindowTap)
+    {
+        IngameWindow* wnd = findWindowAtPos(firstPos);
+        // Same as the right mouse button: Only regular windows that are not pinned, and no other window above a modal
+        // window
+        if(wnd && wnd == findWindowAtPos(secondPos) && wnd->getCloseBehavior() == CloseBehavior::Regular
+           && !wnd->isPinned() && (!windows.back()->isModal() || wnd == windows.back().get()))
+            wnd->close();
+    } else if(tap == touch::TwoFingerTapResult::FieldTap && curDesktop)
+    {
+        const bool modalOpen = !windows.empty() && windows.back()->isModal();
+        const bool onEmptyField = !modalOpen && !findWindowAtPos(firstPos) && !findWindowAtPos(secondPos)
+                                  && touch::isEmptyGameField(*curDesktop, firstPos, secondPos);
+        if(touch::onEmptyFieldTwoFingerTap(*curDesktop, onEmptyField, timeNow, (firstPos + secondPos) / 2))
+            touch::moveToLastPosition(*curDesktop);
+    }
+    return inWindowGesture;
+}
+
 void WindowManager::msgLeftUp(MouseCoords mc)
 {
+    touch::updateInput(mc);
     // Any desktop active?
     if(!curDesktop)
         return;
 
     unsigned timeNow = VIDEODRIVER.getTickCount();
 
+    // The tooltip of a touched control is only shown while the finger is on it
+    if(touch::isFinger(mc))
+    {
+        setToolTip(nullptr, "");
+        touch::resetTooltipDelay();
+        if(handleTapFingerUp(mc, timeNow))
+            return;
+    }
+
     if(VIDEODRIVER.isTouch())
     {
+        if(touch::takeTapClick(mc, timeNow))
+            playClickSound();
+
         if(timeNow - lastLeftClickTime < TOUCH_DOUBLE_CLICK_INTERVAL)
         {
             // Calculate distance between two points
@@ -314,6 +407,7 @@ void WindowManager::msgLeftUp(MouseCoords mc)
 
 void WindowManager::msgRightDown(const MouseCoords& mc)
 {
+    touch::updateInput(mc);
     if(!curDesktop)
         return;
 
@@ -363,16 +457,39 @@ void WindowManager::msgMiddleUp(const MouseCoords& mc)
 
 void WindowManager::msgWheelUp(const MouseCoords& mc)
 {
+    if(mc.num_tfingers > 0) // Pinch
+    {
+        touch::onTapPinchStep();
+        // The window of a tap with 2 fingers does not get the events of the fingers until the end of the touch
+        if(touch::inWindowGesture())
+            return;
+    }
     relayMouseMessage(&Window::msgWheelUp, mc, findAndActivateWindow(mc.pos));
 }
 
 void WindowManager::msgWheelDown(const MouseCoords& mc)
 {
+    if(mc.num_tfingers > 0) // Pinch
+    {
+        touch::onTapPinchStep();
+        // The window of a tap with 2 fingers does not get the events of the fingers until the end of the touch
+        if(touch::inWindowGesture())
+            return;
+    }
     relayMouseMessage(&Window::msgWheelDown, mc, findAndActivateWindow(mc.pos));
 }
 
 void WindowManager::msgMouseMove(const MouseCoords& mc)
 {
+    touch::onPointerMoved(mc);
+    if(touch::isFinger(mc))
+    {
+        if(touch::onTapFingerMoved(mc) && curDesktop)
+            touch::moveToLastPosition(*curDesktop);
+        if(touch::inWindowGesture())
+            return;
+    }
+    touch::updateInput(mc);
     lastMousePos = mc.pos;
     relayMouseMessage(&Window::msgMouseMove, mc);
 }
@@ -404,6 +521,19 @@ void WindowManager::windowResized()
     msgScreenResize(VIDEODRIVER.getRenderSize());
 }
 
+void WindowManager::msgAppLifecycle(AppLifecycleEvent event)
+{
+    // Mobile systems do not allow rendering in the background
+    if(event == AppLifecycleEvent::Deactivated)
+    {
+        VIDEODRIVER.setRenderingSuspended(true);
+        SETTINGS.save();
+    } else if(event == AppLifecycleEvent::Activated)
+        VIDEODRIVER.setRenderingSuspended(false);
+    if(curDesktop)
+        curDesktop->msgAppLifecycle(event);
+}
+
 /**
  *  React to change of the render size
  */
@@ -413,8 +543,11 @@ void WindowManager::msgScreenResize(const Extent& newSize)
     if(newSize == curRenderSize)
         return;
 
+    // Screens that fill the device have no minimum size: a phone in portrait is narrower than 800 pixels.
+    // Only the desktop needs the minimum window size to keep the classic menus usable.
     constexpr Extent minSize(VideoDriverWrapper::MinWindowSize.width, VideoDriverWrapper::MinWindowSize.height);
-    ScreenResizeEvent sr(curRenderSize, elMax(minSize, newSize));
+    const bool enforceMinSize = platform::hasDisplayModes && !touch::isTouchDevice();
+    ScreenResizeEvent sr(curRenderSize, enforceMinSize ? elMax(minSize, newSize) : newSize);
     curRenderSize = sr.newSize;
 
     // Don't change fullscreen size (only in menu)
@@ -430,10 +563,20 @@ void WindowManager::msgScreenResize(const Extent& newSize)
     // Move IngameWindows so they are completely visible
     for(const auto& window : windows)
     {
-        DrawPoint delta = window->getPos() + DrawPoint(window->getSize()) - DrawPoint(sr.newSize);
-        if(delta.x > 0 || delta.y > 0)
-            window->setPos(window->getPos() - elMax(delta, DrawPoint(0, 0)));
+        const DrawPoint oldPos = window->getPos();
+        const Extent oldSize = window->getSize();
+        // On a touch device the windows keep their relative place when the device is turned (see below). Otherwise they
+        // are only pushed back onto the screen.
+        if(!touch::isTouchDevice())
+        {
+            DrawPoint delta = window->getPos() + DrawPoint(window->getSize()) - DrawPoint(sr.newSize);
+            if(delta.x > 0 || delta.y > 0)
+                window->setPos(window->getPos() - elMax(delta, DrawPoint(0, 0)));
+        }
         window->msgScreenResize(sr);
+        // A window with the skin of the touch UI that does not fit on the narrower screen gets smaller controls
+        touch::onScreenResized(*window);
+        touch::keepWindowPlace(*window, oldPos, oldSize, sr.oldSize);
     }
 }
 
@@ -506,6 +649,13 @@ void WindowManager::doDesktopSwitch()
 
     // Do the switch
     curDesktop = std::move(nextdesktop);
+    // The desktop may have been created before the last resize (e.g. while another desktop was active)
+    if(curDesktop->getSize() != curRenderSize)
+        curDesktop->msgScreenResize(ScreenResizeEvent(curDesktop->getSize(), curRenderSize));
+    VIDEODRIVER.setIdleFramerate(curDesktop->getIdleFramerate());
+    VIDEODRIVER.setKeepScreenOn(curDesktop->keepsScreenOn());
+    VIDEODRIVER.setKeepRunningInBackground(curDesktop->runsInBackground());
+    touch::onDesktopActivated(*curDesktop);
     curDesktop->setActive(true);
 
     for(auto& nextWnd : nextWnds)
@@ -516,7 +666,9 @@ void WindowManager::doDesktopSwitch()
         disable_mouse = false;
 
     // Dummy mouse move to init hovering etc
-    msgMouseMove(MouseCoords(VIDEODRIVER.getMousePos()));
+    const MouseCoords mc(VIDEODRIVER.getMousePos());
+    touch::keepTouchInput(mc);
+    msgMouseMove(mc);
 }
 
 void WindowManager::closeMarkedIngameWnds()
@@ -586,6 +738,8 @@ class WindowManager::Tooltip
     std::vector<std::string> lines;
     unsigned width = 0, height = 0;
     unsigned short maxWidth;
+    /// Time the tooltip was requested
+    const unsigned timeShown = VIDEODRIVER.getTickCount();
 
 public:
     Tooltip(const ctrlBaseTooltip* showingCtrl, const std::string& text, unsigned short maxWidth)
@@ -596,6 +750,8 @@ public:
 
     auto getShowingCtrl() const { return showingCtrl; }
     auto getWidth() const { return width; }
+    auto getHeight() const { return height; }
+    auto getTimeShown() const { return timeShown; }
 
     void setText(const std::string& text)
     {
@@ -635,7 +791,9 @@ void WindowManager::setToolTip(const ctrlBaseTooltip* ttw, const std::string& to
     {
         if(curTooltip && curTooltip->getShowingCtrl() == ttw)
             curTooltip->setText(tooltip);
-    } else
+    } else if(curTooltip && curTooltip->getShowingCtrl() == ttw)
+        curTooltip->setText(tooltip); // Same control again (e.g. the finger moved a bit): keep the time it was shown
+    else
         curTooltip = std::make_unique<Tooltip>(ttw, tooltip, MAX_TOOLTIP_WIDTH);
 }
 
@@ -644,6 +802,27 @@ void WindowManager::drawToolTip()
     // Tooltip zeichnen
     if(curTooltip && lastMousePos.isValid())
     {
+        const unsigned timeNow = VIDEODRIVER.getTickCount();
+        if(touch::isTooltipExpired(curTooltip->getShowingCtrl(), timeNow))
+        {
+            curTooltip.reset();
+            return;
+        }
+        if(!touch::isTooltipDue(curTooltip->getTimeShown(), timeNow))
+            return;
+        DrawPoint fingerPos(0, 0);
+        if(touch::placeTappedTooltip(curTooltip->getShowingCtrl(),
+                                     Extent(curTooltip->getWidth(), curTooltip->getHeight()), curRenderSize, fingerPos))
+        {
+            curTooltip->draw(fingerPos);
+            return;
+        }
+        if(touch::placeTooltip(lastMousePos, Extent(curTooltip->getWidth(), curTooltip->getHeight()), curRenderSize,
+                               fingerPos))
+        {
+            curTooltip->draw(fingerPos);
+            return;
+        }
         constexpr unsigned cursorWidth = 32;
         constexpr unsigned cursorPadding = 5;
         // Horizontal space between mouse position and tooltip border

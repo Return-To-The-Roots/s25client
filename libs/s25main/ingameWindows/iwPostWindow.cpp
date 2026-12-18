@@ -17,6 +17,7 @@
 #include "postSystem/DiplomacyPostQuestion.h"
 #include "postSystem/PostBox.h"
 #include "postSystem/PostMsg.h"
+#include "touch/TouchUi.h"
 #include "world/GameWorldView.h"
 #include "gameData/const_gui_ids.h"
 #include <iostream>
@@ -255,10 +256,11 @@ bool iwPostWindow::msgKeyDown(const KeyEvent& ke)
 // Zeigt Nachricht an, passt Steuerelemente an
 void iwPostWindow::displayPostMessage()
 {
-    const DrawPoint imgBottomCenter(127, 210); //-V821
+    // The positions are the ones of the classic window, with the skin of the touch UI they are placed in the larger one
+    const DrawPoint imgBottomCenter = touch::skinPos(*this, DrawPoint(127, 210)); //-V821
     // todo: koordinaten abschmecken
-    const DrawPoint textTopCenter(127, 110); //-V821
-    const DrawPoint textCenter(126, 151);
+    const DrawPoint textTopCenter = touch::skinPos(*this, DrawPoint(127, 110)); //-V821
+    const DrawPoint textCenter = touch::skinPos(*this, DrawPoint(126, 151));
 
     // Hide everything
     getCtrl<Window>(ID_IMG)->setVisible(false);
@@ -300,8 +302,11 @@ void iwPostWindow::displayPostMessage()
     {
         // We have an image, show it centered
         getCtrl<ctrlImage>(ID_IMG)->setImage(img);
-        getCtrl<Window>(ID_IMG)->setPos(imgBottomCenter + img->getOrigin()
-                                        - DrawPoint(img->getSize().x / 2, img->getSize().y));
+        // (The image is enlarged with the skin: its origin and size too)
+        getCtrl<Window>(ID_IMG)->setPos(
+          imgBottomCenter
+          + DrawPoint(touch::skinValue(*this, img->getOrigin().x), touch::skinValue(*this, img->getOrigin().y))
+          - DrawPoint(touch::skinValue(*this, img->getSize().x / 2), touch::skinValue(*this, img->getSize().y)));
 
         getCtrl<Window>(ID_IMG)->setVisible(true);
     }

@@ -5,6 +5,7 @@
 #pragma once
 
 #include "ctrlMinimap.h"
+#include <optional>
 
 class GameWorldView;
 class IngameMinimap;
@@ -18,6 +19,12 @@ class ctrlIngameMinimap : public ctrlMinimap
     IngameMinimap& minimap;
     /// Referenz auf GameWorldView, für das Gescrolle
     GameWorldView& gwv;
+    /// Finger drag is actively panning the map
+    bool isDragging_ = false;
+    /// Where a finger went down on the map (touch): wait for a drag or single-finger tap release
+    std::optional<Position> fingerDownPos_;
+
+    void moveTo(const Position& pos);
 
 public:
     ctrlIngameMinimap(Window* parent, unsigned id, const DrawPoint& pos, const Extent& size, const Extent& padding,
@@ -26,7 +33,9 @@ public:
     /// Zeichnet die MapPreview
     void drawImpl() override;
 
+    void setActive(bool activate = true) override;
     bool msgLeftDown(const MouseCoords& mc) override;
+    bool msgLeftUp(const MouseCoords& mc) override;
     bool msgMouseMove(const MouseCoords& mc) override;
 
     /// Die einzelnen Dinge umschalten

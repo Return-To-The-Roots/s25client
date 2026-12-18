@@ -10,6 +10,7 @@
 #include "gameTypes/MapCoordinates.h"
 #include "gameTypes/MapTypes.h"
 #include <boost/signals2.hpp>
+#include <chrono>
 #include <optional>
 #include <vector>
 
@@ -80,7 +81,9 @@ class GameWorldView
     float zoomFactor_;
     float effectiveZoomFactor_; ///< DPI scale corrected zoom factor
     float targetZoomFactor_;
-    float zoomSpeed_;
+    float zoomSpeed_; ///< Zoom change per 1/60 s
+    /// Time of the last zoom animation step, unset while not zooming
+    std::optional<std::chrono::steady_clock::time_point> lastZoomTime_;
 
 public:
     GameWorldView(const GameWorldViewer& gwv, const Position& pos, const Extent& size);
@@ -101,6 +104,8 @@ public:
 
     // Converts a view coordinate to map position
     Position viewPosToMap(Position pos) const;
+    /// Inverse of ViewPosToMap: converts a map position (without the map offset) back to a view coordinate
+    Position mapToViewPos(Position pos) const;
 
     /// Show or hide construction aid
     void toggleShowBQ();
@@ -110,6 +115,8 @@ public:
     void toggleShowProductivity();
     /// Toggle names and productivity completely on or off
     void toggleShowNamesAndProductivity();
+    bool isShowingNames() const { return show_names; }
+    bool isShowingProductivity() const { return show_productivity; }
 
     /// Copy visibility of HUD elements from this view to another
     void copyHudSettingsTo(GameWorldView& other, bool copyBQ) const;

@@ -63,29 +63,35 @@ bool dskSplash::msgLeftDown(const MouseCoords& /*mc*/)
     return true;
 }
 
-void dskSplash::loadFiles()
+bool dskSplash::loadGameFiles()
 {
     ApplicationLoader loader(RTTRCONFIG, LOADER, LOG, SETTINGS.sound.playlist);
     if(loader.load())
     {
-        isLoaded = true;
-        addTimer(2, 5s);
-        setFpsDisplay(true);
         if(loader.getPlaylist())
             MUSICPLAYER.setPlaylist(std::move(*loader.getPlaylist()));
         if(SETTINGS.sound.musicEnabled)
             MUSICPLAYER.play();
-
-    } else
-    {
-        const auto fmt = boost::format(_("Some essential game files failed to load.\n"
-                                         "Please ensure that the Settlers 2 Gold-Edition is installed in\n"
-                                         "%1%"))
-                         % RTTRCONFIG.expandPath("<RTTR_GAME>").string();
-
-        s25util::error(fmt.str());
-        VIDEODRIVER.showErrorMessage(_("Missing game files"), fmt.str());
-
-        GLOBALVARS.notdone = false;
+        return true;
     }
+
+    const auto fmt = boost::format(_("Some essential game files failed to load.\n"
+                                     "Please ensure that the Settlers 2 Gold-Edition is installed in\n"
+                                     "%1%"))
+                     % RTTRCONFIG.expandPath("<RTTR_GAME>").string();
+
+    s25util::error(fmt.str());
+    VIDEODRIVER.showErrorMessage(_("Missing game files"), fmt.str());
+    return false;
+}
+
+void dskSplash::loadFiles()
+{
+    if(loadGameFiles())
+    {
+        isLoaded = true;
+        addTimer(2, 5s);
+        setFpsDisplay(true);
+    } else
+        GLOBALVARS.notdone = false;
 }

@@ -15,12 +15,16 @@
 #include "ingameWindows/iwChat.h"
 #include "network/ClientInterface.h"
 #include "notifications/Subscription.h"
+#include "touch/Dock.h"
+#include "touch/MapGestures.h"
 #include "world/GameWorldView.h"
 #include "world/GameWorldViewer.h"
 #include "gameTypes/MapCoordinates.h"
 #include "gameTypes/RoadBuildState.h"
 #include "liblobby/LobbyInterface.h"
+#include <boost/filesystem/path.hpp>
 #include <array>
+#include <optional>
 
 class IngameWindow;
 class glArchivItem_Bitmap;
@@ -105,6 +109,14 @@ public:
 
     const GameWorldView& getView() const { return gwv; }
 
+    /// Figures and animations keep moving in the game
+    int getIdleFramerate() const override { return 60; }
+    bool keepsScreenOn() const override { return true; }
+    bool runsInBackground() const override;
+    /// Only while the game runs: a paused game can be left with one swipe
+    bool defersSystemGestures() const override;
+    void msgAppLifecycle(AppLifecycleEvent event) override;
+
     void onChatCommand(const std::string& cmd) override;
 
 protected:
@@ -113,6 +125,9 @@ protected:
 
     /// Lässt das Spiel laufen (zeichnen)
     void run();
+
+    /// Continue the game from the savegame on a new local server without waiting in the game lobby
+    void resumeFromSavegame(const boost::filesystem::path& savegame);
 
     /// Updatet das Post-Icon mit der Nachrichtenanzahl und der Taube
     void updatePostIcon(unsigned postmessagesCount, bool showPigeon);
@@ -170,6 +185,14 @@ protected:
     unsigned int touchDuration;
     bool isScrolling;
     Position startScrollPt;
+    touch::MapGestures touchMap_{*this};
+    touch::Dock dock_{*this};
+    friend class touch::MapGestures;
+    friend class touch::Dock;
+    /// The game was paused because the app was deactivated and continues when it is active again
+    bool pausedForBackground_ = false;
+    /// Save of this game to continue from after the connection to our own server got lost
+    std::optional<boost::filesystem::path> resumeSavegame_;
     Subscription evBld;
 
     Cheats cheats_;

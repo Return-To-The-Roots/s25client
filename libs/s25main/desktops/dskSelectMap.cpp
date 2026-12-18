@@ -31,6 +31,7 @@
 #include "mapGenerator/RandomMap.h"
 #include "network/GameClient.h"
 #include "ogl/FontStyle.h"
+#include "touch/TouchUi.h"
 #include "gameData/MapConsts.h"
 #include "gameData/WorldDescription.h"
 #include "liblobby/LobbyClient.h"
@@ -290,7 +291,21 @@ void dskSelectMap::msgButtonClick(const unsigned ctrl_id)
         break;
         case 7: // random map generator settings
         {
+#ifdef RTTR_TOUCH_UI
+            // "Apply" selects the map of the preview (or makes one) so "Random Map" is not needed afterwards
+            if(auto* generator = WINDOWMANAGER.toggleWindow(std::make_unique<iwMapGenerator>(rndMapSettings));
+               generator && touch::isTouchDevice())
+            {
+                generator->setOnApplied([this](const boost::filesystem::path& path) {
+                    if(path.empty())
+                        createRandomMap(); // uses rndMapSettings, which Apply just set
+                    else
+                        newRandMapPath = path; // Draw_ selects it (OnMapCreated)
+                });
+            }
+#else
             WINDOWMANAGER.toggleWindow(std::make_unique<iwMapGenerator>(rndMapSettings));
+#endif
         }
         break;
     }

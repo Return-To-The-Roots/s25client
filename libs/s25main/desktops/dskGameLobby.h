@@ -22,13 +22,17 @@ enum class Team : uint8_t;
 class dskGameLobby final : public Desktop, public ClientInterface, public LobbyInterface
 {
 public:
+    /// @param autoStart Start the game right away without waiting for the player (only for the host)
     dskGameLobby(ServerType serverType, std::shared_ptr<GameLobby> gameLobby, unsigned playerId,
-                 std::unique_ptr<ILobbyClient> lobbyClient);
+                 std::unique_ptr<ILobbyClient> lobbyClient, bool autoStart = false);
     ~dskGameLobby();
 
     /// Größe ändern-Reaktionen die nicht vom Skaling-Mechanismus erfasst werden.
     void resize(const Extent& newSize) override;
     void setActive(bool activate = true) override;
+    /// Other players may wait in the lobby
+    bool keepsScreenOn() const override { return true; }
+    bool runsInBackground() const override { return !isSinglePlayer(); }
 
 private:
     void setPlayerReady(unsigned char player, bool ready);
@@ -81,6 +85,7 @@ private:
     /// Addon options check with regards to peaceful mode and economy mode
     bool forceOptions = false;
     bool checkOptions();
+    bool autoStart_ = false;
 
     void goBack();
     bool isSinglePlayer() const { return serverType == ServerType::Local; }

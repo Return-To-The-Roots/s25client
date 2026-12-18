@@ -8,6 +8,7 @@
 
 class IngameMinimap;
 class GameWorldView;
+struct ScreenResizeEvent;
 
 /// Fenster für die Minimap
 class iwMinimap final : public IngameWindow
@@ -17,6 +18,9 @@ class iwMinimap final : public IngameWindow
 
 private:
     void msgButtonClick(unsigned ctrl_id) override;
+    void msgScreenResize(const ScreenResizeEvent& sr) override;
+    /// Is there space on the screen for the large window? (With the skin of the touch UI it is larger)
+    bool bigSizeFitsOnScreen() const;
 
 public:
     iwMinimap(IngameMinimap& minimap, GameWorldView& gwv);

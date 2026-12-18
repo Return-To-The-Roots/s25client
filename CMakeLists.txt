@@ -240,6 +240,12 @@ option(RTTR_USE_SYSTEM_LIBS "Default to using system-wide installed libs for ext
 # https://developer.android.com/studio/projects/add-native-code
 option(RTTR_BUILD_LIB "Executables will be build as shared library." OFF)
 
+# Platforms which cannot load libraries at runtime (e.g. iOS) need the drivers linked into the executable
+option(RTTR_STATIC_DRIVERS "Link drivers statically instead of loading them at runtime." OFF)
+
+# Gestures, finger sized controls and zoomed windows for devices operated by touch (e.g. iOS)
+option(RTTR_TOUCH_UI "Build the touch screen user interface" OFF)
+
 ################################################################################
 # Configure files
 ################################################################################

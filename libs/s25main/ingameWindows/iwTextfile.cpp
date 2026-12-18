@@ -9,6 +9,7 @@
 #include "controls/ctrlMultiline.h"
 #include "files.h"
 #include "helpers/containerUtils.h"
+#include "touch/TouchUi.h"
 #include "gameData/const_gui_ids.h"
 #include <boost/filesystem/operations.hpp>
 #include <boost/nowide/fstream.hpp>
@@ -26,10 +27,12 @@ namespace bfs = boost::filesystem;
  *        schlecht.
  */
 iwTextfile::iwTextfile(const std::string& filename, const std::string& title)
-    : IngameWindow(CGI_README, IngameWindow::posLastOrCenter, Extent(640, 480), title, LOADER.getImageN("resource", 41))
+    // On a narrow touch device the window is made as wide as the screen (the text wraps at its width)
+    : IngameWindow(CGI_README, IngameWindow::posLastOrCenter, touch::fitClassicWindowSize(Extent(640, 480)), title,
+                   LOADER.getImageN("resource", 41))
 {
     ctrlMultiline* text =
-      addMultiline(2, DrawPoint(10, 20), Extent(getSize().x - 20, 450), TextureColor::Green1, NormalFont);
+      addMultiline(2, DrawPoint(10, 20), Extent(getSize().x - 20, getSize().y - 30), TextureColor::Green1, NormalFont);
 
     // Pfad mit gewählter Sprache auswählen
     std::vector<bfs::path> paths;

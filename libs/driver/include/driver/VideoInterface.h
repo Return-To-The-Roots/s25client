@@ -7,6 +7,8 @@
 #include "GuiScale.h"
 #include "KeyEvent.h"
 #include "Point.h"
+#include "Rect.h"
+#include "ScreenInsets.h"
 #include "VideoMode.h"
 #include "exportImport.h"
 #include <string>
@@ -67,6 +69,10 @@ public:
     virtual Extent getRenderSize() const = 0;
     virtual DisplayMode getDisplayMode() const = 0;
 
+    /// Get the parts of the screen covered by system UI (including the height of an on-screen keyboard), in view
+    /// coordinates. Zero where the whole screen is usable.
+    virtual ScreenInsets getScreenInsets() const { return {}; }
+
     /// Get the factor required to scale "normal" DPI to the display DPI
     virtual float getDpiScale() const = 0;
 
@@ -91,6 +97,30 @@ public:
 
     // Display the problem to the gamer
     virtual void showErrorMessage(const std::string& title, const std::string& message) = 0;
+
+    /// Enable or disable text input, which shows an on-screen keyboard on touch devices.
+    /// textArea is the text field in view coordinates, which should stay visible.
+    virtual void setTextInput(bool enable, const Rect& textArea) = 0;
+    /// Update the active text field area without re-opening a keyboard that the user dismissed.
+    virtual void updateTextInputRect(const Rect& /*textArea*/) {}
+
+    /// Highest refresh rate of a display with variable refresh rate (e.g. ProMotion), or 0 if not supported.
+    /// When non-zero, the caller can lower the display rate via setDisplayFramerate() while idle.
+    virtual int getMaxDisplayFramerate() const = 0;
+    /// Set the preferred refresh rate of the display (only if GetMaxDisplayFramerate() > 0)
+    virtual void setDisplayFramerate(int fps) = 0;
+
+    /// Run a platform-native frame-driven loop (e.g. CADisplayLink on iOS) instead of a busy while loop.
+    /// Calls step(userdata) once per frame until it returns false. Returns false if not used by this driver.
+    virtual bool runMainLoop(bool (*)(void*), void*) { return false; }
+
+    /// Prevent the display from dimming and going to sleep (mobile systems only)
+    virtual void setKeepScreenOn(bool keepOn) = 0;
+    /// Keep the game running while the app is in the background, e.g. for network games (mobile systems only)
+    virtual void setKeepRunningInBackground(bool keepRunning) = 0;
+    /// Defer the system gestures at the screen edges, so a swipe from the edge needs a second swipe to leave the app,
+    /// e.g. the swipe up from the home indicator while a game runs (mobile systems only)
+    virtual void setDeferSystemGestures(bool defer) = 0;
 };
 
 class VideoDriverLoaderInterface;

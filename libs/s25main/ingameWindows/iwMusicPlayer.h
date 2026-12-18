@@ -27,10 +27,14 @@ class iwMusicPlayer final : public IngameWindow
 
     /// Set to true if anything changed to (re)start music on close
     bool changed;
+    /// Classic size of the window for the layout that is in use (touch devices have a layout for each orientation)
+    Extent layoutSize_;
 
 public:
     iwMusicPlayer();
     void close() override;
+    /// Touch devices: the controls are arranged again if the device was turned to the other orientation
+    void msgScreenResize(const ScreenResizeEvent& sr) override;
 
 private:
     /// Get the full path to a playlist by its name

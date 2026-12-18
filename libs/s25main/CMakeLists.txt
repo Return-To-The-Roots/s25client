@@ -37,6 +37,9 @@ AddDirectory(postSystem)
 AddDirectory(random)
 AddDirectory(resources)
 AddDirectory(world)
+if(RTTR_TOUCH_UI)
+    AddDirectory(touch)
+endif()
 file(GLOB SOURCES_OTHER CONFIGURE_DEPENDS *.cpp *.h)
 source_group(other FILES ${SOURCES_OTHER})
 
@@ -90,6 +93,22 @@ endif()
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_libraries(s25Main PUBLIC ${CMAKE_DL_LIBS}) # For dynamic driver loading (DriverWrapper)
+endif()
+
+if(RTTR_STATIC_DRIVERS)
+    target_compile_definitions(s25Main PUBLIC RTTR_STATIC_DRIVERS)
+    target_link_libraries(s25Main PUBLIC rttrStaticDrivers) # Defined in extras/staticDrivers
+endif()
+
+if(RTTR_TOUCH_UI)
+    target_compile_definitions(s25Main PUBLIC RTTR_TOUCH_UI)
+    if(IOS)
+        enable_language(OBJCXX)
+        target_sources(s25Main PRIVATE touch/TouchKeychain_ios.mm touch/TouchLobbyAutoFill_ios.mm)
+        set_source_files_properties(touch/TouchKeychain_ios.mm touch/TouchLobbyAutoFill_ios.mm
+                                    PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+        target_link_libraries(s25Main PRIVATE "-Wl,-framework,Security" "-Wl,-framework,UIKit")
+    endif()
 endif()
 
 include(EnableWarnings)
