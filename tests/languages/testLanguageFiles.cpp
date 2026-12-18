@@ -12,6 +12,7 @@
 #include <boost/format.hpp>
 #include <boost/test/unit_test.hpp>
 #include <map>
+#include <mutex>
 #include <optional>
 
 #if RTTR_HAS_VLD
@@ -23,6 +24,8 @@ struct FormatProperties
 {
     std::optional<int> numParameters;
 };
+
+std::mutex my_mutex;
 
 FormatProperties getFormatProperties(const std::string& str)
 {
@@ -38,6 +41,7 @@ FormatProperties getFormatProperties(const std::string& str)
 
 std::map<std::string, FormatProperties> getGoldMapping()
 {
+    std::lock_guard<std::mutex> guard(my_mutex);
     const std::map<std::string, std::string> translations =
       mygettext::readCatalog(std::string(RTTR_TRANSLATION_DIR) + "/rttr-en_GB.mo", "UTF-8");
     std::map<std::string, FormatProperties> result;

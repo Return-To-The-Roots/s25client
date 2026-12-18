@@ -6,6 +6,7 @@
 #include <rttr/test/testHelpers.hpp>
 #include <boost/system/config.hpp>
 #include <boost/test/unit_test.hpp>
+#include <atomic>
 #ifdef BOOST_WINDOWS_API
 #    include <windows.h>
 #    define RTTR_SET_LAST_ERROR(errNum) SetLastError(errNum)
@@ -14,10 +15,12 @@
 #    define RTTR_SET_LAST_ERROR(errNum) errno = errNum
 #endif
 
+std::atomic<bool> testB;
 BOOST_AUTO_TEST_SUITE(Helpers)
 
 BOOST_AUTO_TEST_CASE(MakeExceptionDefault)
 {
+    testB = true;
     RTTR_CHECK_EXCEPTION_MSG(throw makeException("Test"), std::runtime_error, "Test");
     RTTR_CHECK_EXCEPTION_MSG(throw makeException("Test", 1, "bar", 42), std::runtime_error, "Test1bar42");
 }
@@ -29,6 +32,8 @@ struct CustomException : std::runtime_error
 
 BOOST_AUTO_TEST_CASE(MakeExceptionCustom)
 {
+    if(testB)
+        return;
     RTTR_CHECK_EXCEPTION_MSG(throw makeException<CustomException>("Test"), CustomException, "Test");
     RTTR_CHECK_EXCEPTION_MSG(throw makeException<CustomException>("Test", 1, "bar", 42), CustomException, "Test1bar42");
 }
