@@ -39,7 +39,6 @@
 #include "libsiedler2/ErrorCodes.h"
 #include "libsiedler2/prototypen.h"
 #include "s25util/Log.h"
-#include "s25util/utf8.h"
 #include <boost/filesystem/operations.hpp>
 #include <boost/pointer_cast.hpp>
 #include <stdexcept>
@@ -225,7 +224,7 @@ void dskSelectMap::msgTableSelectItem(const unsigned ctrl_id, const std::optiona
                 std::unique_ptr<libsiedler2::ArchivItem_Map> map = loadAndVerifyMap(path);
                 RTTR_Assert(map);
                 preview.setMap(map.get());
-                txtMapName.setText(s25util::ansiToUTF8(map->getHeader().getName()));
+                txtMapName.setText(map->getHeader().getName());
                 txtMapPath.setText(path);
                 btContinue.setEnabled(true);
             } catch(const std::runtime_error& e)
@@ -442,10 +441,10 @@ void dskSelectMap::fillTable(const std::vector<bfs::path>& files)
         std::string players = (boost::format(_("%d Player")) % static_cast<unsigned>(header.getNumPlayers())).str();
         std::string size = helpers::toString(header.getWidth()) + "x" + helpers::toString(header.getHeight());
 
-        std::string name = s25util::ansiToUTF8(header.getName());
+        std::string name = header.getName();
         if(hasLua)
             name += " (*)";
-        std::string author = s25util::ansiToUTF8(header.getAuthor());
+        std::string author = header.getAuthor();
 
         table->addRow({name, author, players, landscapeNames[header.getGfxSet()], size, filePath.string()});
     }

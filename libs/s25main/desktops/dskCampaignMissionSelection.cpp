@@ -23,7 +23,6 @@
 #include "libsiedler2/ErrorCodes.h"
 #include "libsiedler2/prototypen.h"
 #include "s25util/Log.h"
-#include "s25util/utf8.h"
 
 namespace bfs = boost::filesystem;
 constexpr unsigned ID_msgBoxError = 0;
@@ -147,8 +146,7 @@ void dskCampaignMissionSelection::updateMissionPage()
 
             const auto& header = checkedCast<const libsiedler2::ArchivItem_Map*>(map[0])->getHeader();
 
-            group->addTextButton(i, curBtPos, missionBtSize, TextureColor::Grey, s25util::ansiToUTF8(header.getName()),
-                                 NormalFont);
+            group->addTextButton(i, curBtPos, missionBtSize, TextureColor::Grey, header.getName(), NormalFont);
             curBtPos.y += missionBtSize.y + distanceBetweenMissionButtonsY;
         }
     }
