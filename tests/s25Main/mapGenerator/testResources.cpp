@@ -85,7 +85,7 @@ BOOST_AUTO_TEST_CASE(AddObjects_keeps_area_around_harbors_empty)
     RandomUtility rnd(0);
     MapSettings settings;
     MapPoint harbor(3, 3);
-    map.harbors.push_back(Triangle(true, harbor));
+    map.harbors.push_back(harbor);
 
     addObjects(map, rnd, settings);
 

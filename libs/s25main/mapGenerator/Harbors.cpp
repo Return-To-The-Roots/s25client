@@ -14,25 +14,8 @@ void placeHarborPosition(Map& map, const MapPoint& position)
 {
     flattenForCastleBuilding(map.z, position);
 
-    auto& textures = map.textureMap;
-
-    auto harborTexture = textures.find(isBuildableCoast);
-    auto triangles = getTriangles(position, map.size);
-
-    auto isWaterTerrain = [&textures](const MapPoint& pt) { return textures.any(pt, isWater); };
-
-    for(const Triangle& triangle : triangles)
-    {
-        textures.set(triangle, harborTexture);
-    }
-
-    for(const Triangle& triangle : triangles)
-    {
-        if(helpers::containsIf(getTriangleEdges(triangle, map.size), isWaterTerrain))
-        {
-            map.harbors.push_back(triangle);
-        }
-    }
+    map.textureMap.set(position, map.textureMap.find(isBuildableCoast));
+    map.harbors.push_back(position);
 }
 
 std::vector<std::vector<MapPoint>> findCoastlines(const Map& map, const std::vector<River>& rivers)

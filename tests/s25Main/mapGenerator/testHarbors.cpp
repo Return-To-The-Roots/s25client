@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "PointOutput.h"
 #include "mapGenFixtures.h"
 #include "mapGenerator/Harbors.h"
 #include "mapGenerator/Terrain.h"
@@ -40,6 +41,18 @@ BOOST_AUTO_TEST_CASE(PlaceHarborPosition_flattens_ground_around_harbor_position)
     {
         BOOST_TEST(map.z[neighbor] == minHeight);
     }
+}
+
+BOOST_AUTO_TEST_CASE(PlaceHarborPosition_adds_only_given_position_if_water_is_north)
+{
+    Map map = createMap(MapExtent(6, 8));
+    map.getTextures().resize(map.size, TexturePair(map.textureMap.find(isBuildableLand)));
+    map.textureMap.set(MapPoint(3, 2), map.textureMap.find(isWater));
+
+    const MapPoint position(3, 4);
+    placeHarborPosition(map, position);
+
+    BOOST_TEST(map.harbors == std::vector<MapPoint>{position}, boost::test_tools::per_element());
 }
 
 BOOST_AUTO_TEST_CASE(PlaceHarborPosition_applies_buildable_terrain_around_position)
