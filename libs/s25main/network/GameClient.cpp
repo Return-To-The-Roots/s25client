@@ -51,7 +51,6 @@
 #include "s25util/System.h"
 #include "s25util/fileFuncs.h"
 #include "s25util/strFuncs.h"
-#include "s25util/utf8.h"
 #include <boost/filesystem.hpp>
 #include <helpers/chronoIO.h>
 #include <memory>
@@ -1075,7 +1074,7 @@ bool GameClient::createLobby()
             const libsiedler2::ArchivItem_Map_Header& header =
               checkedCast<const libsiedler2::ArchivItem_Map*>(map.get(0))->getHeader();
             numPlayers = header.getNumPlayers();
-            mapinfo.title = s25util::ansiToUTF8(header.getName());
+            mapinfo.title = header.getName();
         }
         break;
         case MapType::Savegame:

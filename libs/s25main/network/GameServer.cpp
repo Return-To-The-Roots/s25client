@@ -33,7 +33,6 @@
 #include "libsiedler2/prototypen.h"
 #include "s25util/SocketSet.h"
 #include "s25util/colors.h"
-#include "s25util/utf8.h"
 #include <boost/container/static_vector.hpp>
 #include <boost/filesystem.hpp>
 #include <boost/nowide/convert.hpp>
@@ -141,7 +140,7 @@ bool GameServer::start(const CreateServerInfo& csi, const MapDescription& map, c
               checkedCast<const libsiedler2::ArchivItem_Map*>(map.get(0))->getHeader();
 
             playerInfos.resize(header.getNumPlayers());
-            mapinfo.title = s25util::ansiToUTF8(header.getName());
+            mapinfo.title = header.getName();
             ggs_.loadSettings();
             currentGF = 0;
         }
