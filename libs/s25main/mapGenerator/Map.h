@@ -7,7 +7,6 @@
 #include "helpers/containerUtils.h"
 #include "mapGenerator/NodeMapUtilities.h"
 #include "mapGenerator/Textures.h"
-#include "mapGenerator/Triangles.h"
 #include "gameData/WorldDescription.h"
 #include "libsiedler2/archives.h"
 
@@ -27,7 +26,7 @@ public:
     NodeMapBase<uint8_t> objectInfos;
     NodeMapBase<uint8_t> resources;
     NodeMapBase<libsiedler2::Animal> animals;
-    std::vector<Triangle> harbors;
+    std::vector<MapPoint> harbors;
     std::vector<MapPoint> hqPositions;
     TextureMap textureMap;
 

@@ -80,13 +80,8 @@ libsiedler2::Archiv Map::createArchiv() const
         }
     }
 
-    for(const Triangle& t : harbors)
-    {
-        if(t.rsu)
-            rsu[t.position.x + t.position.y * size.y] |= libsiedler2::HARBOR_MASK;
-        else
-            lsd[t.position.x + t.position.y * size.y] |= libsiedler2::HARBOR_MASK;
-    }
+    for(const MapPoint pt : harbors)
+        rsu[textureTriangles.getIdx(pt)] |= libsiedler2::HARBOR_MASK;
 
     libsiedler2::Archiv info;
     info.push(std::move(map));

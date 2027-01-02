@@ -14,25 +14,8 @@ void placeHarborPosition(Map& map, const MapPoint& position)
 {
     flattenForCastleBuilding(map.z, position);
 
-    auto& textures = map.textureMap;
-
-    auto harborTexture = textures.find(isBuildableCoast);
-    auto triangles = getTriangles(position, map.size);
-
-    auto isWaterTerrain = [&textures](const MapPoint& pt) { return textures.any(pt, isWater); };
-
-    for(const Triangle& triangle : triangles)
-    {
-        textures.set(triangle, harborTexture);
-    }
-
-    for(const Triangle& triangle : triangles)
-    {
-        if(helpers::containsIf(getTriangleEdges(triangle, map.size), isWaterTerrain))
-        {
-            map.harbors.push_back(triangle);
-        }
-    }
+    map.textureMap.set(position, map.textureMap.find(isBuildableCoast));
+    map.harbors.push_back(position);
 }
 
 std::vector<std::vector<MapPoint>> findCoastlines(const Map& map, const std::vector<River>& rivers)
@@ -73,7 +56,6 @@ std::vector<std::vector<MapPoint>> findCoastlines(const Map& map, const std::vec
 void placeHarbors(Map& map, const std::vector<River>& rivers, int coastSize, int nodesPerHarbor)
 {
     const auto coasts = findCoastlines(map, rivers);
-    std::vector<MapPoint> harbors;
     for(const std::vector<MapPoint>& coast : coasts)
     {
         if(coast.size() < static_cast<unsigned>(coastSize))
@@ -84,12 +66,13 @@ void placeHarbors(Map& map, const std::vector<River>& rivers, int coastSize, int
         int numberOfHarborsForCoast = std::max(static_cast<int>(coast.size() / nodesPerHarbor), 1);
         int maxDistance = map.size.x * map.size.y;
 
-        const auto distanceToHarbors = [&map, &harbors, maxDistance](const MapPoint& pt) {
+        const auto distanceToHarbors = [&map, maxDistance](const MapPoint& pt) {
             const auto calcDistance = [pt, &map](const MapPoint& hp1, const MapPoint& hp2) {
                 return map.getTextures().calcDistance(hp1, pt) < map.getTextures().calcDistance(hp2, pt);
             };
-            const auto closestHarbor = std::min_element(harbors.begin(), harbors.end(), calcDistance);
-            return closestHarbor == harbors.end() ? maxDistance : map.getTextures().calcDistance(pt, *closestHarbor);
+            const auto closestHarbor = std::min_element(map.harbors.begin(), map.harbors.end(), calcDistance);
+            return closestHarbor == map.harbors.end() ? maxDistance :
+                                                        map.getTextures().calcDistance(pt, *closestHarbor);
         };
         const auto compareHarbors = [&distanceToHarbors](const MapPoint& p1, const MapPoint& p2) {
             return distanceToHarbors(p1) < distanceToHarbors(p2);
@@ -99,10 +82,7 @@ void placeHarbors(Map& map, const std::vector<River>& rivers, int coastSize, int
         {
             auto harbor = std::max_element(coast.begin(), coast.end(), compareHarbors);
             if(harbor != coast.end())
-            {
-                harbors.push_back(*harbor);
                 placeHarborPosition(map, *harbor);
-            }
         }
     }
 }

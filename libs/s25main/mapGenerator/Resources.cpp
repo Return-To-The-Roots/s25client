@@ -56,8 +56,7 @@ void addObjects(Map& map, RandomUtility& rnd, const MapSettings& settings)
     // harbor positions to avoid inaccessible harbors or invalid player positions.
 
     const auto harborOrHeadquarter = [&map](const MapPoint& pt) {
-        return helpers::contains(map.hqPositions, pt)
-               || helpers::containsIf(map.harbors, [pt](const Triangle& tr) { return tr.position == pt; });
+        return helpers::contains(map.hqPositions, pt) || helpers::contains(map.harbors, pt);
     };
 
     RTTR_FOREACH_PT(MapPoint, map.size)
