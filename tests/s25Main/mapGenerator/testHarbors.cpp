@@ -47,9 +47,10 @@ BOOST_AUTO_TEST_CASE(PlaceHarborPosition_adds_only_given_position_if_water_is_no
 {
     Map map = createMap(MapExtent(6, 8));
     map.getTextures().resize(map.size, TexturePair(map.textureMap.find(isBuildableLand)));
-    map.textureMap.set(MapPoint(3, 2), map.textureMap.find(isWater));
 
     const MapPoint position(3, 4);
+    map.textureMap.set(MapPoint(position.x, position.y - 2), map.textureMap.find(isWater));
+
     placeHarborPosition(map, position);
 
     BOOST_TEST(map.harbors == std::vector<MapPoint>{position}, boost::test_tools::per_element());
