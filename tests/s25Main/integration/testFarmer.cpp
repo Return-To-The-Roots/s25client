@@ -12,6 +12,7 @@
 #include "worldFixtures/initGameRNG.hpp"
 #include "nodeObjs/noEnvObject.h"
 #include "nodeObjs/noGrainfield.h"
+#include "nodeObjs/noGranite.h"
 #include <boost/test/unit_test.hpp>
 
 struct FarmerFixture : public WorldFixture<CreateEmptyWorld, 1>
@@ -55,6 +56,30 @@ BOOST_FIXTURE_TEST_CASE(ForesterAvoidsPotentialFarmFieldSpots, FarmerFixture)
 
     ggs.setSelection(AddonId::FORESTER_FARM_FIELD_AVOIDANCE, 1);
     BOOST_TEST_REQUIRE(!isPointAvailable(foresterWorker, fieldPt));
+}
+
+BOOST_FIXTURE_TEST_CASE(ForesterAvoidsGraniteNeighbours, FarmerFixture)
+{
+    const MapPoint foresterPt = world.makeMapPoint(world.getPlayer(0).getHQPos() - Position(5, 0));
+    auto* foresterBuilding = dynamic_cast<nobUsual*>(
+      BuildingFactory::createBuilding(world, BuildingType::Forester, foresterPt, 0, Nation::Romans));
+    BOOST_TEST_REQUIRE(foresterBuilding);
+    const nofForester foresterWorker(world.getNeighbour(foresterPt, Direction::SouthEast), 0, foresterBuilding);
+    const auto isPointAvailable = [&forester = static_cast<const nofFarmhand&>(foresterWorker)](const MapPoint pt) {
+        return forester.getPointQuality(pt) != nofFarmhand::PointQuality::NotPossible;
+    };
+
+    const MapPoint treePt = world.makeMapPoint(world.getPlayer(0).getHQPos() + Position(0, 4));
+    const MapPoint granitePt = world.getNeighbour(treePt, Direction::West);
+    const MapPoint otherSidePt = world.getNeighbour(granitePt, Direction::West);
+    const MapPoint twoAwayPt = world.getNeighbour(otherSidePt, Direction::West);
+    BOOST_TEST_REQUIRE(isPointAvailable(treePt));
+    BOOST_TEST_REQUIRE(isPointAvailable(twoAwayPt));
+
+    world.setNO(granitePt, new noGranite(GraniteType::One, 5));
+    BOOST_TEST(!isPointAvailable(treePt));
+    BOOST_TEST(!isPointAvailable(otherSidePt));
+    BOOST_TEST(isPointAvailable(twoAwayPt));
 }
 
 BOOST_FIXTURE_TEST_CASE(FarmFieldPlanting, FarmerFixture)
